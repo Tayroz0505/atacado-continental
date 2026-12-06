@@ -1057,6 +1057,7 @@ function vCliente(){
     <div><span>CPF</span>${h(cli.cpf || '—')}</div>
     <div><span>Endereço</span>${h(cli.endereco || '—')}</div>
     <div><span>Observações</span>${h(cli.obs || '—')}</div>
+    <div><span>OnLocker</span>${badgeOnlCliente(cli)}${obsOnlCliente(cli) ? `<div class="muted" style="font-size:12px;margin-top:4px">${h(obsOnlCliente(cli))}</div>` : ''}</div>
   </div>
   <h2>Contratos</h2>
   ${tabelaContratos(cts, 'cliente')}
@@ -1097,7 +1098,7 @@ function vFinanceiro(){
 
 // ============ OnLocker (bloqueio e rastreio) ============
 // As chamadas passam pela função "onlocker" no Supabase. A chave nunca fica no navegador.
-const onl = {cpf: '', cliente: '', contrato: '', res: null, erro: '', ocupado: false, lista: []};
+const onl = {cpf: '', cliente: '', contrato: '', res: null, erro: '', ocupado: false, lista: [], sync: {ultima: null, dados: [], rodando: false, erro: ''}};
 const ROTULO_ONL = {modelos: 'modelos e aparelhos', 'status-cliente': 'situação do cliente', 'pre-contrato': 'pré-contrato'};
 
 async function chamarOnlocker(corpo){
@@ -1106,7 +1107,10 @@ async function chamarOnlocker(corpo){
   if (error){
     let j = null;
     try { j = await error.context.json(); } catch (_) {}
-    const e = new Error(j?.erro || (j?.status ? `O OnLocker respondeu com erro ${j.status}.` : 'Não consegui falar com o OnLocker.'));
+    const negado = j?.dados?.error === 'API_KEY_SCOPE_DENIED';
+    const e = new Error(j?.erro || (negado
+      ? 'A chave da API do OnLocker ainda não libera essa função (hoje ela só libera as rotas de integração). Peça ao suporte do OnLocker para liberar.'
+      : j?.status ? `O OnLocker respondeu com erro ${j.status}.` : 'Não consegui falar com o OnLocker.'));
     e.dados = j?.dados;
     e.status = j?.status;
     throw e;
@@ -1128,6 +1132,134 @@ async function onlockerAcao(acao, extra = {}){
   render();
 }
 const jsonBox = d => `<pre class="json">${h(typeof d === 'string' ? d : JSON.stringify(d, null, 2))}</pre>`;
+
+// ============ OnLocker: sincronização diária ============
+// Todo dia às 6h o Supabase puxa os dados do OnLocker (função "onlocker-sync") e guarda nas
+// tabelas onlocker_dados e onlocker_sincronizacoes. O site só lê o que já foi puxado.
+const dadosOnl = tipo => onl.sync.dados.filter(x => x.tipo === tipo);
+const umOnl = (tipo, chave) => onl.sync.dados.find(x => x.tipo === tipo && x.chave === chave) || null;
+const soNumeros = s => String(s ?? '').replace(/\D/g, '');
+const avisoVermelho = html => `<div class="aviso" style="background:var(--red-soft);border-color:rgba(239,83,80,.35);color:var(--red2)">${html}</div>`;
+function fmtDataHora(iso){
+  if (!iso) return '—';
+  return new Date(iso).toLocaleString('pt-BR', {day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit'});
+}
+async function carregarSyncOnl(){
+  if (!sb) return;
+  const [s, d] = await Promise.all([
+    sb.from('onlocker_sincronizacoes').select('*').order('iniciado_em', {ascending: false}).limit(1),
+    sb.from('onlocker_dados').select('tipo,chave,dados,atualizado_em')
+  ]);
+  if (s.error || d.error){ onl.sync.erro = (s.error || d.error).message; return; }
+  onl.sync.erro = '';
+  onl.sync.ultima = s.data[0] || null;
+  onl.sync.dados = d.data || [];
+  const aps = dadosOnl('aparelho').map(x => x.dados);
+  if (aps.length) onl.lista = aps;
+}
+async function sincronizarAgora(){
+  onl.sync.rodando = true; render();
+  try {
+    const {error} = await sb.functions.invoke('onlocker-sync', {body: {origem: 'manual'}});
+    if (error){
+      let j = null;
+      try { j = await error.context.json(); } catch (_) {}
+      throw new Error(j?.erro || 'Não consegui sincronizar agora.');
+    }
+    toast('Dados do OnLocker atualizados.');
+  } catch (e){
+    toast('Não deu certo: ' + (e?.message || e));
+  }
+  try { await carregarSyncOnl(); } catch (_) {}
+  onl.sync.rodando = false; render();
+}
+
+// Situação do cliente no OnLocker, pela última consulta do CPF
+function listaEm(d, re){
+  for (const k of Object.keys(d || {})) if (re.test(k) && Array.isArray(d[k])) return d[k];
+  return null;
+}
+const onlDoCliente = cli => soNumeros(cli?.cpf).length === 11 ? umOnl('cliente_cpf', soNumeros(cli.cpf)) : null;
+function badgeOnlCliente(cli){
+  if (soNumeros(cli?.cpf).length !== 11) return '<span class="badge b-estoque">Sem CPF</span>';
+  const r = onlDoCliente(cli);
+  if (!r) return '<span class="badge b-estoque">Ainda não consultado</span>';
+  const d = r.dados || {};
+  if (!d.found) return '<span class="badge b-estoque">Não cadastrado</span>';
+  return d.ready_for_contract ? '<span class="badge b-verde">Pronto para contrato</span>' : '<span class="badge b-aberto">Cadastrado · faltam dados</span>';
+}
+function obsOnlCliente(cli){
+  const r = onlDoCliente(cli);
+  if (!r) return '';
+  const d = r.dados || {};
+  if (!d.found) return 'Envie o pré-contrato para cadastrar.';
+  const falta = (listaEm(d, /missing|falt|pend/i) || []).map(x => typeof x === 'string' ? x : (x?.label || x?.field || '')).filter(Boolean);
+  return falta.length ? 'Falta: ' + falta.join(', ') : (d.message || '');
+}
+
+function cardSyncOnl(){
+  const u = onl.sync.ultima, r = u?.resumo || {};
+  const loja = umOnl('loja', 'loja')?.dados;
+  const modelos = dadosOnl('modelo').map(x => x.dados).sort((a, b) => num(a.display_order) - num(b.display_order));
+  const disp = dadosOnl('aparelho_disponivel').map(x => x.dados);
+  const quando = u ? `${fmtDataHora(u.iniciado_em)} (${u.origem === 'manual' ? 'feita por você' : 'automática'})` : 'ainda não rodou';
+  const st = !u ? '' : u.ok ? '<span class="badge b-verde">Deu certo</span>' : '<span class="badge b-vermelho">Falhou</span>';
+  const semPermAp = r.aparelhos === 'sem_permissao', semPermCli = r.clientes === 'sem_permissao';
+  const apLoja = r.aparelhos === 'ok' ? kpi('Aparelhos da loja', num(r.qtd_aparelhos), 'sincronizados', 'ok')
+    : kpi('Aparelhos da loja', '—', semPermAp ? 'a chave ainda não libera' : 'sem dados', 'warn');
+  const cliLoja = r.clientes === 'ok' ? kpi('Clientes do OnLocker', num(r.qtd_clientes), 'sincronizados', 'ok')
+    : kpi('Clientes do OnLocker', '—', semPermCli ? 'a chave ainda não libera' : 'sem dados', 'warn');
+  return `<div class="card rise" style="--i:0">
+    <div class="linha-acao" style="justify-content:space-between;align-items:flex-start">
+      <div><div class="lbl">Sincronização diária</div>
+        <h2 style="margin:10px 0 4px">Dados puxados do OnLocker</h2>
+        <p class="muted" style="font-size:13px;margin:0">Roda sozinha todo dia às 6h.${loja?.store_name ? ` Loja: <b style="color:var(--txt)">${h(loja.store_name)}</b>.` : ''}</p>
+        <p class="muted" style="font-size:13px;margin:6px 0 0">Última: <b style="color:var(--txt)">${h(quando)}</b> ${st}</p></div>
+      <button class="btn-p" data-act="onl-sincronizar" ${onl.sync.rodando ? 'disabled' : ''}>${onl.sync.rodando ? 'Sincronizando…' : 'Sincronizar agora'}</button>
+    </div>
+    ${onl.sync.erro ? `<div style="margin-top:14px">${avisoVermelho(`<b>Não consegui ler os dados sincronizados:</b> ${h(onl.sync.erro)}`)}</div>` : ''}
+    ${u && !u.ok && u.erro ? `<div style="margin-top:14px">${avisoVermelho(`<b>Erro na última sincronização:</b> ${h(u.erro)}`)}</div>` : ''}
+    <div class="kpis" style="margin:16px 0 4px">
+      ${kpi('Modelos de contrato', modelos.length, 'ativos no OnLocker')}
+      ${kpi('Aparelhos disponíveis', disp.length, 'livres para vincular a contrato')}
+      ${apLoja}
+      ${cliLoja}
+      ${kpi('Clientes consultados', num(r.cpfs_consultados), `${num(r.cpfs_com_cadastro)} com cadastro no OnLocker`)}
+    </div>
+    ${modelos.length ? `<div class="lbl" style="margin-top:10px">Modelos de contrato</div><div class="chips">${modelos.map(m => `<span class="chip">${h(m.name || '—')}</span>`).join('')}</div>` : ''}
+    ${disp.length ? `<div class="lbl" style="margin-top:18px">Aparelhos disponíveis no OnLocker</div>
+      <div class="tabela-wrap" style="margin-top:10px"><table>
+        <thead><tr><th>Modelo</th><th>Série</th><th>IMEI</th></tr></thead>
+        <tbody>${disp.map(a => `<tr><td>${h(a.model || a.modelo || a.alias || '—')}</td><td>${h(a.serial_number || a.serial || '—')}</td><td>${h(a.imei || '—')}</td></tr>`).join('')}</tbody>
+      </table></div>` : ''}
+    ${semPermAp || semPermCli ? `<div class="aviso" style="margin:16px 0 0"><b>Falta uma liberação do OnLocker:</b> a chave da API da loja só libera as rotas de integração. A lista de aparelhos, de clientes e de contratos e os comandos de bloquear, desbloquear e localizar respondem "acesso negado". Peça ao suporte do OnLocker para liberar esses acessos para a chave. Quando liberarem, a sincronização passa a trazer tudo sozinha.</div>` : ''}
+  </div>`;
+}
+
+function cardClientesOnl(){
+  const clientes = db.clients.slice().sort(porNome);
+  if (!clientes.length) return '';
+  const linhas = clientes.map(c => {
+    const r = onlDoCliente(c), d = r?.dados || {};
+    const contratos = listaEm(d, /contract|contrato/i);
+    return `<tr>
+      <td><span class="lnk" data-act="ir-cliente" data-id="${h(c.id)}">${h(c.nome)}</span></td>
+      <td>${h(c.cpf || '—')}</td>
+      <td>${badgeOnlCliente(c)}</td>
+      <td class="num">${contratos ? contratos.length : '—'}</td>
+      <td class="muted" style="font-size:12px">${h(obsOnlCliente(c))}</td>
+      <td class="muted" style="font-size:12px">${r ? h(fmtDataHora(r.atualizado_em)) : '—'}</td>
+    </tr>`;
+  }).join('');
+  return `<div class="card rise" style="--i:1">
+    <div class="lbl">Clientes</div>
+    <h2 style="margin:10px 0 4px">Situação de cada cliente no OnLocker</h2>
+    <p class="muted" style="font-size:13px;margin:0">Consultado pelo CPF em toda sincronização. Cliente novo aparece depois da próxima.</p>
+    <div class="tabela-wrap" style="margin-top:14px"><table>
+      <thead><tr><th>Cliente</th><th>CPF</th><th>No OnLocker</th><th class="num">Contratos ativos</th><th>Observação</th><th>Consultado em</th></tr></thead>
+      <tbody>${linhas}</tbody></table></div>
+  </div>`;
+}
 
 // Aparelho do sistema ligado ao aparelho do OnLocker pelo IMEI
 function aparelhoNoOnl(devId){
@@ -1153,6 +1285,7 @@ function comandoOnlocker(acao, devId){
 function cardAparelhos(){
   const aparelhos = db.devices.filter(d => d.status !== 'vendido').slice().reverse();
   const dis = onl.ocupado ? 'disabled' : '';
+  const semPermAp = !onl.lista.length && onl.sync.ultima?.resumo?.aparelhos === 'sem_permissao';
   const linhas = aparelhos.map(d => {
     const o = aparelhoNoOnl(d.id);
     const cont = contratoAtivo(d.id);
@@ -1160,7 +1293,7 @@ function cardAparelhos(){
     const sit = !o ? '<span class="badge b-estoque">Não encontrado</span>'
       : o.is_locked ? '<span class="badge b-vermelho">Bloqueado</span>'
       : '<span class="badge b-alugado">Liberado</span>';
-    const acoes = !o ? '<span class="muted" style="font-size:12px">carregue a lista</span>' : `
+    const acoes = !o ? `<span class="muted" style="font-size:12px">${semPermAp ? 'a chave da API ainda não libera' : 'carregue a lista'}</span>` : `
       ${o.is_locked
         ? `<button class="btn-s" data-act="onl-desbloquear" data-id="${d.id}" ${dis}>Desbloquear</button>`
         : `<button class="btn-s btn-d" data-act="onl-bloquear" data-id="${d.id}" ${dis}>Bloquear</button>`}
@@ -1218,8 +1351,10 @@ function vOnlocker(){
   const dis = onl.ocupado ? 'disabled' : '';
   return `
   <div class="bar">
-    <div><h1>OnLocker</h1><div class="sub">Consultas e envio de pré-contrato. Bloqueio e localização vêm depois do manual.</div></div>
+    <div><h1>OnLocker</h1><div class="sub">Dados puxados todo dia às 6h, consultas e envio de pré-contrato.</div></div>
   </div>
+  ${cardSyncOnl()}
+  ${cardClientesOnl()}
   <div class="grid-onl">
     <div class="card rise" style="--i:0">
       <div class="lbl">Conexão</div>
@@ -1645,6 +1780,7 @@ async function entrar(){
   document.getElementById('main').innerHTML = '<div class="vazio">Carregando seus dados…</div>';
   try {
     db = await carregarBanco();
+    try { await carregarSyncOnl(); } catch (_) {}   // se falhar, o resto do site funciona igual
     ui.view = 'inicio';
     status('Tudo salvo', 'ok');
     render();
@@ -1694,6 +1830,7 @@ const ACOES = {
   'sim-entrada': ds => { sim.adiant = Number(ds.v); simAtualizar(); },
   'sim-alugar': () => simAlugar(),
   'sim-cadastrar': () => formAparelho(null, {custoCompra: sim.custo || ''}),
+  'onl-sincronizar': () => sincronizarAgora(),
   'onl-modelos': () => onlockerAcao('modelos'),
   'onl-dispositivos': () => onlockerAcao('dispositivos'),
   'onl-bloquear': ds => comandoOnlocker('bloquear', ds.id),

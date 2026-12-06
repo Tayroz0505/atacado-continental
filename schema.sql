@@ -111,3 +111,42 @@ create policy "dono acessa parcelas" on public.payments for all to authenticated
 drop policy if exists "dono acessa configuracoes" on public.settings;
 create policy "dono acessa configuracoes" on public.settings for all to authenticated
   using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+-- =====================================================================
+-- OnLocker: sincronização diária (já aplicado no projeto em 06/12/2026)
+-- A função supabase/functions/onlocker-sync puxa os dados do OnLocker e grava aqui.
+-- Ela roda sozinha todo dia às 06:00 de Brasília (pg_cron "onlocker-sincronizar-diario"
+-- chama a função por pg_net com a senha guardada no Vault como "onlocker_cron_token").
+-- O site só lê estas tabelas.
+-- =====================================================================
+
+create table if not exists public.onlocker_dados (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  tipo text not null,          -- loja, modelo, aparelho_disponivel, aparelho, cliente, cliente_cpf
+  chave text not null,         -- id no OnLocker ou CPF
+  dados jsonb not null default '{}'::jsonb,
+  atualizado_em timestamptz not null default now(),
+  primary key (user_id, tipo, chave)
+);
+
+create table if not exists public.onlocker_sincronizacoes (
+  id bigint generated always as identity primary key,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  origem text not null default 'agendada' check (origem in ('agendada','manual')),
+  iniciado_em timestamptz not null default now(),
+  terminado_em timestamptz,
+  ok boolean not null default false,
+  resumo jsonb not null default '{}'::jsonb,
+  erro text not null default ''
+);
+
+alter table public.onlocker_dados enable row level security;
+alter table public.onlocker_sincronizacoes enable row level security;
+
+drop policy if exists "dono le dados onlocker" on public.onlocker_dados;
+create policy "dono le dados onlocker" on public.onlocker_dados for select to authenticated
+  using (user_id = (select auth.uid()));
+
+drop policy if exists "dono le sincronizacoes onlocker" on public.onlocker_sincronizacoes;
+create policy "dono le sincronizacoes onlocker" on public.onlocker_sincronizacoes for select to authenticated
+  using (user_id = (select auth.uid()));
