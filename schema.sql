@@ -9,6 +9,10 @@ create table if not exists public.devices (
   capacidade text not null default '',
   cor text not null default '',
   imei text not null default '',
+  serie text not null default '',
+  bateria int check (bateria is null or bateria between 0 and 100),
+  condicao text not null default '',
+  acompanha text not null default '',
   custo_compra numeric(12,2) not null default 0,
   data_compra date,
   fornecedor text not null default '',
@@ -25,6 +29,7 @@ create table if not exists public.clients (
   nome text not null,
   cpf text not null default '',
   telefone text not null default '',
+  email text not null default '',
   cidade text not null default '',
   endereco text not null default '',
   obs text not null default '',
@@ -150,3 +155,11 @@ create policy "dono le dados onlocker" on public.onlocker_dados for select to au
 drop policy if exists "dono le sincronizacoes onlocker" on public.onlocker_sincronizacoes;
 create policy "dono le sincronizacoes onlocker" on public.onlocker_sincronizacoes for select to authenticated
   using (user_id = (select auth.uid()));
+
+-- ===== Estoque com detalhes do iPhone e e-mail do cliente (06/12/2026) =====
+-- Para quem já tinha as tabelas criadas antes: adiciona as colunas novas.
+alter table public.devices add column if not exists serie text not null default '';
+alter table public.devices add column if not exists bateria int check (bateria is null or bateria between 0 and 100);
+alter table public.devices add column if not exists condicao text not null default '';
+alter table public.devices add column if not exists acompanha text not null default '';
+alter table public.clients add column if not exists email text not null default '';

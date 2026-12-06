@@ -239,6 +239,35 @@ tr.sel td{background:rgba(201,162,39,.12)}
 .json{background:#0b0b0b;border:1px solid var(--line);border-radius:16px;padding:16px;color:var(--gold2);font-size:12px;overflow:auto;max-height:360px;white-space:pre-wrap;word-break:break-word;margin:0}
 
 /* ===== Responsivo ===== */
+/* ===== Estoque ===== */
+.est-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px;margin-bottom:16px}
+.est-card{display:flex;flex-direction:column;gap:14px;background:var(--card);border:1px solid var(--line);border-radius:22px;padding:18px;animation:subir .6s var(--ease) both;animation-delay:calc(var(--i,0)*60ms);transition:transform .35s var(--ease),border-color .3s,box-shadow .3s}
+.est-card:hover{transform:translateY(-3px);border-color:#3a3320;box-shadow:0 18px 40px -22px rgba(201,162,39,.5)}
+.est-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.est-top h3{margin:0;font-size:18px;letter-spacing:-.01em;cursor:pointer}
+.est-top h3:hover{color:var(--gold2)}
+.est-det{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;font-size:13px}
+.est-det span{display:block;color:var(--mut);font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;margin-bottom:3px}
+.est-det .full{grid-column:1/-1}
+.bat{display:flex;align-items:center;gap:8px}
+.bat i{position:relative;flex:1;max-width:80px;height:8px;border-radius:99px;background:#232323;overflow:hidden}
+.bat i b{position:absolute;left:0;top:0;bottom:0;border-radius:99px;background:var(--green2)}
+.bat.med i b{background:var(--gold)}
+.bat.baixa i b{background:var(--red)}
+.est-sug{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-size:12px;padding:6px 10px;background:#151515;border:1px solid #2a2a2a}
+.chip b{color:var(--gold2)}
+.est-acoes{display:flex;gap:8px;margin-top:auto}
+.est-acoes .btn-v{flex:1;font-size:15px;padding:12px 16px}
+/* ===== Janela Alugar ===== */
+.form .sec{grid-column:1/-1;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--gold2);font-weight:800;margin-top:6px;padding-top:12px;border-top:1px solid var(--line)}
+.form .sec:first-child{margin-top:0;padding-top:0;border-top:0}
+.planos.mini{grid-column:1/-1;margin:0;gap:10px}
+.planos.mini .plano{padding:12px 14px;border-radius:16px;animation:none;gap:2px}
+.planos.mini .p-val{font-size:20px;margin-top:4px}
+.alug-res{grid-column:1/-1;font-size:13px;color:var(--mut);line-height:1.5}
+.alug-res b{color:var(--txt)}
+.f .vfix{font-size:18px;font-weight:800;padding-top:10px}
 @media (max-width:1040px){
   .hero,.sim-grid,.grid-painel{grid-template-columns:1fr}
   .planos{grid-template-columns:repeat(2,1fr)}
@@ -295,11 +324,14 @@ const FORMAS = ['Pix', 'Dinheiro', 'Cartão', 'Boleto', 'Transferência', 'Outra
 const CAPS = ['', '64 GB', '128 GB', '256 GB', '512 GB', '1 TB'];
 const ROTULO_STATUS = {estoque: 'Em estoque', alugado: 'Alugado', manutencao: 'Em manutenção', vendido: 'Vendido'};
 const BADGE_STATUS = {estoque: 'b-estoque', alugado: 'b-alugado', manutencao: 'b-manut', vendido: 'b-vendido'};
-const VIEWS = [['inicio', 'Simulador'], ['painel', 'Painel'], ['aparelhos', 'Aparelhos'], ['clientes', 'Clientes'], ['contratos', 'Contratos'], ['financeiro', 'Financeiro'], ['onlocker', 'OnLocker'], ['config', 'Configurações']];
+const CONDICOES = ['', 'Novo (lacrado)', 'Seminovo - excelente', 'Seminovo - bom', 'Com marcas de uso', 'Vitrine'];
+const MODELOS = ['iPhone 11', 'iPhone 11 Pro', 'iPhone 11 Pro Max', 'iPhone 12', 'iPhone 12 mini', 'iPhone 12 Pro', 'iPhone 12 Pro Max', 'iPhone 13', 'iPhone 13 mini', 'iPhone 13 Pro', 'iPhone 13 Pro Max', 'iPhone 14', 'iPhone 14 Plus', 'iPhone 14 Pro', 'iPhone 14 Pro Max', 'iPhone 15', 'iPhone 15 Plus', 'iPhone 15 Pro', 'iPhone 15 Pro Max', 'iPhone 16', 'iPhone 16 Plus', 'iPhone 16 Pro', 'iPhone 16 Pro Max', 'iPhone 16e', 'iPhone 17', 'iPhone 17 Pro', 'iPhone 17 Pro Max', 'iPhone Air'];
+const VIEWS = [['inicio', 'Simulador'], ['painel', 'Painel'], ['estoque', 'Estoque'], ['aparelhos', 'Aparelhos'], ['clientes', 'Clientes'], ['contratos', 'Contratos'], ['financeiro', 'Financeiro'], ['onlocker', 'OnLocker'], ['config', 'Configurações']];
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 const ICO = {
   inicio: '<path d="M4 11.5 12 4l8 7.5"/><path d="M6 10v9.5h12V10"/><path d="M10 19.5v-5h4v5"/>',
   painel: '<rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/>',
+  estoque: '<path d="M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5z"/><path d="M3.5 7.5 12 12l8.5-4.5M12 12v9"/>',
   aparelhos: '<rect x="7" y="2.5" width="10" height="19" rx="2.6"/><path d="M11 18.2h2"/>',
   clientes: '<circle cx="12" cy="8" r="4"/><path d="M4.5 21c1.5-4 4.3-6 7.5-6s6 2 7.5 6"/>',
   contratos: '<path d="M7 3h7.5L19 7.5V21H7z"/><path d="M14.5 3v4.5H19M10 12.5h6M10 16.5h6"/>',
@@ -475,8 +507,10 @@ function htmlSugestao(custo, destaque = null){
   return `<div class="tabela-wrap"><table>
     <thead><tr><th>Contrato</th><th class="num">Mensalidade sugerida</th><th>Paga o aparelho em</th><th class="num">Lucro do contrato*</th></tr></thead>
     <tbody>${linhas}</tbody></table></div>
-    <div class="muted" style="font-size:12px;margin-top:6px">*Lucro antes de imposto e manutenção. Mensalidade arredondada para cima em reais.</div>`;
+    <div class="muted" style="font-size:12px;margin-top:6px">*Lucro antes do imposto. Mensalidade arredondada para cima em reais.</div>`;
 }
+// Lucro do contrato já tirando o imposto (custo = compra + manutenções)
+const lucroContrato = (mens, prazo, custo) => r2(num(mens) * prazo * (1 - taxaImposto()) - num(custo));
 
 // ============ Parcelas e contratos ============
 function novaParcela(contractId, numero, vencimento, valor, pagaAgora, dataPagto){
@@ -539,7 +573,7 @@ function paraLinha(obj){
   for (const k of Object.keys(obj)){
     const c = snake(k);
     let v = obj[k];
-    if (COLS_DATA.has(c) && v === '') v = null;
+    if ((COLS_DATA.has(c) || c === 'bateria') && v === '') v = null;
     o[c] = v;
   }
   return o;
@@ -748,7 +782,7 @@ function tabelaAparelhos(lista){
       const teveAluguel = c || pagamentosDoAparelho(d.id).length;
       const podeAlugar = !c && d.status !== 'vendido';
       return `<tr class="click" data-act="ir-aparelho" data-id="${d.id}">
-        <td><b>${h(nomeAp(d))}</b><br><span class="muted">IMEI ${h(d.imei || '—')}</span></td>
+        <td><b>${h(nomeAp(d))}</b><br><span class="muted">IMEI ${h(d.imei || '—')}${temBateria(d) ? ` · bateria ${num(d.bateria)}%` : ''}</span></td>
         <td><span class="badge ${BADGE_STATUS[s]}">${ROTULO_STATUS[s]}</span>${c ? `<div class="muted" style="font-size:12px;margin-top:4px">${h(clienteDe(c.clientId)?.nome || '')}</div>` : ''}</td>
         <td class="num">${d.status === 'vendido' ? brl(f.compra) : editavel(f.compra, 'custo', d.id)}${f.manut ? `<div class="muted" style="font-size:12px">+ ${brl(f.manut)} manutenção</div>` : ''}</td>
         <td class="num">${c ? editavel(c.mensalidade, 'mensalidade', c.id) : '<span class="muted">—</span>'}</td>
@@ -761,6 +795,47 @@ function tabelaAparelhos(lista){
     }).join('')}</tbody></table></div>
     <div class="muted" style="font-size:12px;margin-top:6px">Clique no custo ou no aluguel para editar. Lucro previsto = tudo o que o contrato vai render, menos imposto e custo.</div>`;
 }
+
+// ============ Estoque (iPhones parados, prontos para alugar) ============
+const temBateria = d => d.bateria !== '' && d.bateria != null;
+function htmlBateria(d){
+  if (!temBateria(d)) return '<span class="muted">não informada</span>';
+  const n = Math.max(0, Math.min(100, num(d.bateria)));
+  return `<div class="bat ${n >= 85 ? '' : n >= 80 ? 'med' : 'baixa'}"><i><b style="width:${n}%"></b></i><strong>${n}%</strong></div>`;
+}
+// Em estoque = sem contrato ativo e não vendido (inclui os que estão em manutenção)
+const listaEstoque = () => db.devices.filter(d => ['estoque', 'manutencao'].includes(statusAp(d)))
+  .sort((a, b) => (statusAp(a) === 'estoque' ? 0 : 1) - (statusAp(b) === 'estoque' ? 0 : 1) || String(b.dataCompra || '').localeCompare(String(a.dataCompra || '')));
+function cardEstoque(d, i = 0){
+  const f = finAparelho(d), s = statusAp(d);
+  const sug = f.custo > 0 ? sugestao(f.custo) : [];
+  return `<div class="est-card" style="--i:${i}">
+    <div class="est-top">
+      <div><h3 data-act="ir-aparelho" data-id="${d.id}">${h(d.modelo)}</h3><div class="muted" style="font-size:12px;margin-top:3px">${h([d.capacidade, d.cor].filter(Boolean).join(' · ') || 'capacidade e cor não informadas')}</div></div>
+      <span class="badge ${BADGE_STATUS[s]}">${ROTULO_STATUS[s]}</span>
+    </div>
+    <div class="est-det">
+      <div><span>Bateria</span>${htmlBateria(d)}</div>
+      <div><span>Condição</span>${h(d.condicao || '—')}</div>
+      <div><span>IMEI</span>${h(d.imei || '—')}</div>
+      <div><span>Nº de série</span>${h(d.serie || '—')}</div>
+      <div class="full"><span>Acompanha</span>${h(d.acompanha || '—')}</div>
+      <div><span>Custo</span>${editavel(f.compra, 'custo', d.id)}${f.manut ? `<div class="muted" style="font-size:12px">+ ${brl(f.manut)} manutenção</div>` : ''}</div>
+      <div><span>Comprado em</span>${fmtData(d.dataCompra)}</div>
+    </div>
+    <div>
+      <div class="lbl" style="margin-bottom:6px">Sugestão de parcela · clique para alugar</div>
+      ${sug.length
+        ? `<div class="est-sug">${sug.map(x => `<button class="chip" data-act="novo-contrato" data-aparelho="${d.id}" data-prazo="${x.prazo}" title="Alugar em ${x.prazo} meses">${x.prazo}x <b>${brl(x.mensalidade)}</b></button>`).join('')}</div>`
+        : '<div class="muted" style="font-size:12px">Clique no custo acima e coloque quanto pagou para ver as sugestões.</div>'}
+    </div>
+    <div class="est-acoes">
+      <button class="btn-v" data-act="novo-contrato" data-aparelho="${d.id}">Alugar</button>
+      <button data-act="editar-aparelho" data-id="${d.id}">Editar</button>
+    </div>
+  </div>`;
+}
+const gradeEstoque = lista => `<div class="est-grid">${lista.map(cardEstoque).join('')}</div>`;
 
 function tabelaContratos(lista, visao = 'todos'){
   if (!lista.length) return '<div class="vazio">Nenhum contrato.</div>';
@@ -967,6 +1042,7 @@ function vPainel(){
   const semDados = !db.devices.length && !db.clients.length;
   const cont = {alugado: 0, estoque: 0, manutencao: 0, vendido: 0};
   for (const d of db.devices) cont[statusAp(d)]++;
+  const est = listaEstoque();
   return `
   <div class="bar">
     <div><h1>Painel</h1><div class="sub">${h(db.settings.nomeLoja)} · hoje é ${fmtData(T)}</div></div>
@@ -988,6 +1064,14 @@ function vPainel(){
     ${kpiN('Em aberto', t.aberto, {s: 'parcelas ainda não pagas', i: 7})}
     ${kpiN('Em atraso', t.atraso, {s: `${t.qAtraso} parcela(s) · multa ${brl(t.multaAberta)} · inadimplência ${pct(t.inadimplencia)}`, c: t.atraso > 0 ? 'bad' : 'ok', i: 8})}
   </div>
+  <div class="bar" style="margin:8px 0 12px">
+    <div><h2 style="margin:0">Estoque · prontos para alugar</h2><div class="sub">${est.length} iPhone(s) parados · ${brl(est.reduce((s, d) => s + finAparelho(d).custo, 0))} de custo</div></div>
+    <div class="linha-acao">
+      ${est.length > 6 ? `<button data-act="nav" data-v="estoque">Ver todo o estoque (${est.length})</button>` : ''}
+      <button class="btn-p" data-act="novo-aparelho">+ Colocar iPhone no estoque</button>
+    </div>
+  </div>
+  ${est.length ? gradeEstoque(est.slice(0, 6)) : '<div class="vazio">Nenhum iPhone parado no estoque. Todos estão alugados, ou ainda não há iPhones cadastrados.</div>'}
   <div class="grid-painel">
     <div class="card rise" style="--i:9"><h2>Status dos aparelhos</h2>${donut([
       {rotulo: 'Alugados', v: cont.alugado, cor: '#33e08c'},
@@ -1003,6 +1087,27 @@ function vPainel(){
   ${tabelaParcelas(proximas, 'Nada vencendo nos próximos 30 dias.')}
   <h2>Resumo por aparelho</h2>
   ${tabelaAparelhos(db.devices)}`;
+}
+
+function vEstoque(){
+  const lista = listaEstoque();
+  const prontos = lista.filter(d => statusAp(d) === 'estoque').length;
+  const parado = lista.reduce((s, d) => s + finAparelho(d).custo, 0);
+  const bats = lista.filter(temBateria).map(d => num(d.bateria));
+  const media = bats.length ? Math.round(bats.reduce((a, b) => a + b, 0) / bats.length) : null;
+  const alugados = db.devices.filter(d => statusAp(d) === 'alugado').length;
+  return `
+  <div class="bar">
+    <div><h1>Estoque</h1><div class="sub">iPhones parados, prontos para alugar. Clique em Alugar e cadastre o cliente na hora.</div></div>
+    <div class="linha-acao"><button class="btn-p" data-act="novo-aparelho">+ Colocar iPhone no estoque</button></div>
+  </div>
+  <div class="kpis">
+    ${kpiN('Prontos para alugar', prontos, {f: 'int', s: `${lista.length - prontos} em manutenção`, i: 0})}
+    ${kpiN('Dinheiro parado', parado, {s: 'custo dos iPhones que estão no estoque', c: parado > 0 ? 'warn' : '', i: 1})}
+    ${kpi('Bateria média', media === null ? '—' : media + '%', bats.length ? `${bats.length} de ${lista.length} com bateria informada` : 'informe a bateria ao cadastrar', media === null ? '' : media >= 85 ? 'ok' : media >= 80 ? 'warn' : 'bad')}
+    ${kpiN('Alugados agora', alugados, {f: 'int', s: 'veja todos em Aparelhos', i: 3})}
+  </div>
+  ${lista.length ? gradeEstoque(lista) : '<div class="vazio">Nenhum iPhone parado no estoque. Clique em "+ Colocar iPhone no estoque".</div>'}`;
 }
 
 function vAparelhos(){
@@ -1049,6 +1154,14 @@ function vAparelho(){
       <button class="btn-d" data-act="excluir-aparelho" data-id="${d.id}">Excluir</button>
     </div>
   </div>
+  <div class="card info">
+    <div><span>Bateria</span>${htmlBateria(d)}</div>
+    <div><span>Condição</span>${h(d.condicao || '—')}</div>
+    <div><span>Nº de série</span>${h(d.serie || '—')}</div>
+    <div><span>Acompanha</span>${h(d.acompanha || '—')}</div>
+    <div><span>Fornecedor</span>${h(d.fornecedor || '—')}</div>
+    <div><span>Observações</span>${h(d.obs || '—')}</div>
+  </div>
   <div class="kpis">${cards}</div>
   <div class="card">
     <div><b>Quanto do custo já voltou</b> <span class="muted">(recebido ÷ custo total)</span></div>
@@ -1058,7 +1171,7 @@ function vAparelho(){
     </div>
   </div>
   <h2>Sugestão de mensalidade para este aparelho</h2>
-  ${htmlSugestao(d.custoCompra)}
+  ${htmlSugestao(f.custo)}
   <h2>Contratos</h2>
   ${tabelaContratos(cts, 'aparelho')}
   <h2>Manutenções</h2>
@@ -1118,6 +1231,7 @@ function vCliente(){
   </div>
   <div class="card info">
     <div><span>CPF</span>${h(cli.cpf || '—')}</div>
+    <div><span>E-mail</span>${h(cli.email || '—')}</div>
     <div><span>Endereço</span>${h(cli.endereco || '—')}</div>
     <div><span>Observações</span>${h(cli.obs || '—')}</div>
     <div><span>OnLocker</span>${badgeOnlCliente(cli)}${obsOnlCliente(cli) ? `<div class="muted" style="font-size:12px;margin-top:4px">${h(obsOnlCliente(cli))}</div>` : ''}</div>
@@ -1399,8 +1513,9 @@ function dadosPreContrato(c){
     name: cli?.nome || '',
     cpf: String(cli?.cpf || '').replace(/\D/g, ''),
     phone: String(cli?.telefone || '').replace(/\D/g, ''),
-    email: '',
+    email: cli?.email || '',
     imei: dev?.imei || '',
+    ...(dev?.serie ? {device_serial: dev.serie} : {}),
     desired_model: dev ? nomeAp(dev) : '',
     first_installment_date: c.primeiroVenc || '',
     installments_count: c.parcelas,
@@ -1475,7 +1590,7 @@ function vConfig(){
   </div>`;
 }
 
-const VISTAS = {inicio: vInicio, painel: vPainel, aparelhos: vAparelhos, aparelho: vAparelho, clientes: vClientes, cliente: vCliente, contratos: vContratos, financeiro: vFinanceiro, onlocker: vOnlocker, config: vConfig};
+const VISTAS = {inicio: vInicio, painel: vPainel, estoque: vEstoque, aparelhos: vAparelhos, aparelho: vAparelho, clientes: vClientes, cliente: vCliente, contratos: vContratos, financeiro: vFinanceiro, onlocker: vOnlocker, config: vConfig};
 
 function render(){
   const grupo = {aparelho: 'aparelhos', cliente: 'clientes'}[ui.view] || ui.view;
@@ -1534,39 +1649,42 @@ function atualizarSugAparelho(v){
   const box = document.getElementById('sug-box');
   if (box) box.innerHTML = htmlSugestao(valorBR(v));
 }
-function atualizarSugContrato(atualizar = true){
-  const f = document.getElementById('mf');
-  if (!f) return;
-  const dev = aparelhoDe(f.elements.aparelhoId.value);
-  const prazo = Number(f.elements.prazo.value);
-  const s = dev ? sugestao(dev.custoCompra).find(x => x.prazo === prazo) : null;
-  if (atualizar) f.elements.mensalidade.value = s ? fmtNum(s.mensalidade) : '';
-  document.getElementById('sug-contrato').innerHTML = dev ? htmlSugestao(dev.custoCompra, prazo) : htmlSugestao(0);
-}
-
 function formAparelho(id, pre = {}){
   const editando = !!id;
-  const d = editando ? aparelhoDe(id) : {modelo: '', capacidade: '', cor: '', imei: '', custoCompra: pre.custoCompra ?? '', dataCompra: hoje(), fornecedor: '', status: 'estoque', obs: ''};
+  const d = editando ? aparelhoDe(id) : {modelo: '', capacidade: '', cor: '', imei: '', serie: '', bateria: '', condicao: '', acompanha: '', custoCompra: pre.custoCompra ?? '', dataCompra: hoje(), fornecedor: '', status: 'estoque', obs: ''};
   const campos =
-    campo('Modelo', 'modelo', d.modelo, {req: true, full: true, ph: 'Ex.: iPhone 13 Pro'}) +
+    `<div class="sec">O iPhone</div>` +
+    campo('Modelo', 'modelo', d.modelo, {req: true, full: true, ph: 'Comece a digitar: iPhone 13 Pro…', attr: 'list="lista-modelos"'}) +
+    `<datalist id="lista-modelos">${MODELOS.map(m => `<option value="${m}">`).join('')}</datalist>` +
     campo('Capacidade', 'capacidade', d.capacidade, {options: CAPS.map(c => [c, c || '—'])}) +
-    campo('Cor', 'cor', d.cor, {ph: 'Ex.: Preto'}) +
+    campo('Cor', 'cor', d.cor, {ph: 'Ex.: Roxo'}) +
+    campo('Saúde da bateria (%)', 'bateria', temBateria(d) ? num(d.bateria) : '', {type: 'number', im: 'numeric', ph: 'Ex.: 89', attr: 'min="0" max="100"'}) +
+    campo('Condição', 'condicao', d.condicao || '', {options: CONDICOES.map(c => [c, c || '—'])}) +
     campo('IMEI (15 números)', 'imei', d.imei, {im: 'numeric', ph: 'opcional, mas recomendado'}) +
-    campo('Custo de aquisição (R$)', 'custoCompra', dinheiroInput(d.custoCompra), {req: true, im: 'decimal', ph: '0,00', attr: 'oninput="atualizarSugAparelho(this.value)"'}) +
+    campo('Número de série', 'serie', d.serie || '', {ph: 'Ajustes › Geral › Sobre'}) +
+    campo('O que acompanha', 'acompanha', d.acompanha || '', {full: true, ph: 'Ex.: caixa, cabo, capinha e película'}) +
+    `<div class="sec">Compra</div>` +
+    campo('Quanto você pagou (R$)', 'custoCompra', dinheiroInput(d.custoCompra), {req: true, im: 'decimal', ph: '0,00', attr: 'oninput="atualizarSugAparelho(this.value)"'}) +
     campo('Data da compra', 'dataCompra', d.dataCompra, {type: 'date'}) +
-    `<div class="full" id="sug-box">${htmlSugestao(d.custoCompra)}</div>` +
     campo('Fornecedor', 'fornecedor', d.fornecedor) +
-    (d.status !== 'vendido' ? campo('Status (o "alugado" aparece sozinho quando há contrato)', 'status', d.status, {full: true, options: [['estoque', 'Em estoque'], ['manutencao', 'Em manutenção']]}) : '') +
+    (d.status !== 'vendido' ? campo('Situação (o "alugado" aparece sozinho quando há contrato)', 'status', d.status, {options: [['estoque', 'Em estoque'], ['manutencao', 'Em manutenção']]}) : '') +
+    `<div class="sec">Sugestão de parcela pelo custo</div>` +
+    `<div class="full" id="sug-box">${htmlSugestao(d.custoCompra)}</div>` +
     campo('Observações', 'obs', d.obs, {textarea: true, full: true});
-  abrirModal(editando ? 'Editar aparelho' : 'Novo aparelho', campos, dados => {
+  abrirModal(editando ? 'Editar iPhone' : 'Colocar iPhone no estoque', campos, dados => {
     const modelo = dados.modelo.trim();
     if (!modelo) return 'Informe o modelo.';
     const custo = valorBR(dados.custoCompra);
-    if (!(custo >= 0)) return 'Informe o custo de aquisição.';
+    if (!(custo >= 0)) return 'Informe quanto você pagou no iPhone.';
     const imei = dados.imei.replace(/\D/g, '');
     if (imei && imei.length !== 15) return 'O IMEI precisa ter 15 números.';
-    if (imei && db.devices.some(x => x.imei === imei && x.id !== id)) return 'Já existe um aparelho com esse IMEI.';
-    const reg = {modelo, capacidade: dados.capacidade || '', cor: dados.cor.trim(), imei, custoCompra: custo, dataCompra: dados.dataCompra || '', fornecedor: dados.fornecedor.trim(), obs: dados.obs.trim()};
+    if (imei && db.devices.some(x => x.imei === imei && x.id !== id)) return 'Já existe um iPhone com esse IMEI.';
+    const serie = String(dados.serie || '').replace(/\s/g, '').toUpperCase();
+    if (serie && db.devices.some(x => x.serie === serie && x.id !== id)) return 'Já existe um iPhone com esse número de série.';
+    const batTxt = String(dados.bateria ?? '').trim();
+    const bateria = batTxt === '' ? '' : Number(batTxt);
+    if (bateria !== '' && !(Number.isInteger(bateria) && bateria >= 0 && bateria <= 100)) return 'A bateria vai de 0 a 100 (só o número, sem %).';
+    const reg = {modelo, capacidade: dados.capacidade || '', cor: dados.cor.trim(), imei, serie, bateria, condicao: dados.condicao || '', acompanha: dados.acompanha.trim(), custoCompra: custo, dataCompra: dados.dataCompra || '', fornecedor: dados.fornecedor.trim(), obs: dados.obs.trim()};
     if (editando){
       Object.assign(d, reg);
       if (dados.status) d.status = dados.status;
@@ -1574,6 +1692,7 @@ function formAparelho(id, pre = {}){
       db.devices.push({id: uid(), ...reg, status: dados.status || 'estoque', vendaValor: 0, vendaData: ''});
     }
     salvar();
+    toast(editando ? 'iPhone atualizado.' : `${modelo} colocado no estoque. Já dá para alugar.`);
     return null;
   });
 }
@@ -1630,18 +1749,19 @@ function formVenda(devId){
 
 function formCliente(id){
   const editando = !!id;
-  const c = editando ? clienteDe(id) : {nome: '', cpf: '', telefone: '', cidade: '', endereco: '', obs: ''};
+  const c = editando ? clienteDe(id) : {nome: '', cpf: '', telefone: '', email: '', cidade: '', endereco: '', obs: ''};
   const campos =
     campo('Nome completo', 'nome', c.nome, {req: true, full: true}) +
     campo('CPF', 'cpf', c.cpf, {ph: '000.000.000-00'}) +
     campo('Telefone / WhatsApp', 'telefone', c.telefone, {ph: '(00) 00000-0000'}) +
+    campo('E-mail', 'email', c.email || '', {type: 'email', ph: 'nome@gmail.com'}) +
     campo('Cidade', 'cidade', c.cidade) +
     campo('Endereço', 'endereco', c.endereco, {full: true}) +
     campo('Observações', 'obs', c.obs, {textarea: true, full: true});
   abrirModal(editando ? 'Editar cliente' : 'Novo cliente', campos, dados => {
     const nome = dados.nome.trim();
     if (!nome) return 'Informe o nome.';
-    const reg = {nome, cpf: dados.cpf.trim(), telefone: dados.telefone.trim(), cidade: dados.cidade.trim(), endereco: dados.endereco.trim(), obs: dados.obs.trim()};
+    const reg = {nome, cpf: dados.cpf.trim(), telefone: dados.telefone.trim(), email: String(dados.email || '').trim(), cidade: dados.cidade.trim(), endereco: dados.endereco.trim(), obs: dados.obs.trim()};
     if (editando) Object.assign(c, reg);
     else db.clients.push({id: uid(), ...reg});
     salvar();
@@ -1663,50 +1783,131 @@ function mostrarNovoCliente(v){
   if (box) box.style.display = v === '__novo' ? 'grid' : 'none';
   if (v === '__novo') document.querySelector('#mf [name=novoNome]')?.focus();
 }
+
+// ============ Janela "Alugar": cliente na hora + sugestão de parcela pelo custo ============
+const alug = {manual: false};   // true quando a pessoa digitou a parcela (aí não troca sozinha)
+function alugCusto(f){
+  const dev = aparelhoDe(f.elements.aparelhoId.value);
+  const manut = dev ? finAparelho(dev).manut : 0;
+  const txt = String(f.elements.custo.value || '').trim();
+  const pago = txt ? valorBR(txt) : (dev ? num(dev.custoCompra) : 0);
+  return {dev, manut, pago, total: (pago >= 0 ? pago : 0) + manut};
+}
+function atualizarAlugar(){
+  const f = document.getElementById('mf');
+  if (!f || !f.elements.custo) return;
+  const {manut, total} = alugCusto(f);
+  const prazo = Number(f.elements.prazo.value) || 12;
+  const sug = total > 0 ? sugestao(total) : [];
+  const s = sug.find(x => x.prazo === prazo);
+  if (!alug.manual) f.elements.mensalidade.value = s ? fmtNum(s.mensalidade) : '';
+  document.getElementById('alug-custo').innerHTML = total > 0
+    ? brl(total) + (manut ? `<div class="muted" style="font-size:12px;font-weight:600">inclui ${brl(manut)} de manutenção</div>` : '')
+    : '<span class="muted" style="font-size:13px;font-weight:600">coloque quanto pagou</span>';
+  document.getElementById('alug-planos').innerHTML = PRAZOS.map(p => {
+    const x = sug.find(y => y.prazo === p);
+    return `<button type="button" class="plano ${p === prazo ? 'on' : ''}" data-act="alug-plano" data-v="${p}">
+      <span class="p-tag">${p} meses</span>
+      <span class="p-val">${x ? brl(x.mensalidade) : '—'}</span>
+      <span class="p-un">${x ? 'por mês · se paga em ' + fmtMeses(x.meses) : 'informe o custo'}</span>
+      ${x ? `<span class="p-lucro">lucro ${brl(lucroContrato(x.mensalidade, p, total))}</span>` : ''}
+    </button>`;
+  }).join('');
+  const mens = valorBR(f.elements.mensalidade.value);
+  const res = document.getElementById('alug-res');
+  if (mens > 0){
+    const lucro = lucroContrato(mens, prazo, total);
+    res.innerHTML = `${prazo} parcelas de ${brl(mens)} = <b>${brl(r2(mens * prazo))}</b> no contrato · lucro previsto <b style="color:${lucro >= 0 ? 'var(--green2)' : 'var(--red2)'}">${brl(lucro)}</b> (já tirando ${fmtNum(db.settings.impostoPct)}% de imposto)` +
+      (s && r2(mens) !== r2(s.mensalidade) ? ` · a sugestão para ${prazo} meses é ${brl(s.mensalidade)}` : '');
+  } else {
+    res.innerHTML = total > 0 ? 'Escolha uma parcela acima ou digite o valor.' : 'Coloque quanto você pagou no iPhone para ver as sugestões de parcela.';
+  }
+}
+function alugEscolherPlano(p){
+  const f = document.getElementById('mf');
+  if (!f) return;
+  f.elements.prazo.value = p;
+  alug.manual = false;
+  atualizarAlugar();
+}
+function alugTrocouAparelho(){
+  const f = document.getElementById('mf');
+  if (!f) return;
+  const dev = aparelhoDe(f.elements.aparelhoId.value);
+  f.elements.custo.value = dev ? dinheiroInput(dev.custoCompra) : '';
+  alug.manual = false;
+  atualizarAlugar();
+}
+function alugDigitouParcela(){ alug.manual = true; atualizarAlugar(); }
+
 function formContrato(clienteId = '', aparelhoId = '', prazo = 12, mens = null){
   const livres = db.devices.filter(d => d.status !== 'vendido' && !contratoAtivo(d.id));
-  if (!livres.length) return alert('Não há aparelho disponível para alugar. Cadastre um aparelho ou encerre um contrato.');
-  const devPre = aparelhoDe(aparelhoId);
-  const cliPadrao = clienteId || (db.clients.length ? '' : '__novo');
+  if (!livres.length) return alert('Não há iPhone no estoque para alugar. Coloque um iPhone no estoque ou encerre um contrato.');
+  const devPre = livres.find(d => d.id === aparelhoId) || null;
+  if (!PRAZOS.includes(prazo)) prazo = 12;
+  alug.manual = !!mens;
+  const cliPadrao = clienteDe(clienteId) ? clienteId : '__novo';
+  const rotuloAp = d => nomeAp(d) + (temBateria(d) ? ` · bateria ${num(d.bateria)}%` : '') + (d.imei ? ' · ' + d.imei : '');
   const campos =
-    campo('Cliente', 'clienteId', cliPadrao, {req: true, attr: 'onchange="mostrarNovoCliente(this.value)"', options: [['', '— escolha —'], ['__novo', '+ Cliente novo'], ...db.clients.slice().sort(porNome).map(c => [c.id, c.nome])]}) +
+    `<div class="sec">Cliente</div>` +
+    campo('Para quem vai alugar', 'clienteId', cliPadrao, {req: true, full: true, attr: 'onchange="mostrarNovoCliente(this.value)"', options: [['__novo', '+ Cliente novo (cadastrar agora)'], ...db.clients.slice().sort(porNome).map(c => [c.id, c.nome + (c.cpf ? ' · ' + c.cpf : '')])]}) +
     `<div class="full" id="novo-cli" style="display:${cliPadrao === '__novo' ? 'grid' : 'none'};grid-template-columns:1fr 1fr;gap:14px">
-      ${campo('Nome do cliente novo', 'novoNome', '', {full: true, ph: 'Nome completo'})}
+      ${campo('Nome completo', 'novoNome', '', {full: true, ph: 'Nome do cliente'})}
       ${campo('Telefone / WhatsApp', 'novoTel', '', {ph: '(00) 00000-0000'})}
       ${campo('CPF', 'novoCpf', '', {ph: '000.000.000-00'})}
+      ${campo('E-mail', 'novoEmail', '', {full: true, type: 'email', ph: 'opcional'})}
     </div>` +
-    campo('Aparelho', 'aparelhoId', aparelhoId, {req: true, attr: 'onchange="atualizarSugContrato()"', options: [['', '— escolha —'], ...livres.map(d => [d.id, nomeAp(d) + (d.imei ? ' · ' + d.imei : '')])]}) +
-    campo('Prazo do contrato', 'prazo', String(prazo), {req: true, attr: 'onchange="atualizarSugContrato()"', options: PRAZOS.map(p => [String(p), p + ' meses'])}) +
-    campo('Mensalidade (R$)', 'mensalidade', mens ? fmtNum(r2(mens)) : '', {req: true, im: 'decimal', ph: 'preenchida pela sugestão'}) +
-    campo('Parcelas pagas adiantado', 'adiantadas', 0, {type: 'number', ph: '0, 1 ou 2 · não são devolvidas'}) +
+    `<div class="sec">iPhone</div>` +
+    campo('Qual iPhone', 'aparelhoId', devPre?.id || '', {req: true, full: true, attr: 'onchange="alugTrocouAparelho()"', options: [['', '— escolha —'], ...livres.map(d => [d.id, rotuloAp(d)])]}) +
+    campo('Quanto você pagou nele (R$)', 'custo', devPre ? dinheiroInput(devPre.custoCompra) : '', {im: 'decimal', ph: '0,00', attr: 'oninput="atualizarAlugar()"'}) +
+    `<div class="f"><span class="lbl">Custo total do iPhone</span><div class="vfix" id="alug-custo">—</div></div>` +
+    `<div class="sec">Parcela · sugestões pelo custo (clique para escolher)</div>` +
+    `<input type="hidden" name="prazo" value="${prazo}">` +
+    `<div class="planos mini" id="alug-planos"></div>` +
+    campo('Valor da parcela por mês (R$)', 'mensalidade', mens ? fmtNum(r2(mens)) : '', {req: true, im: 'decimal', ph: 'vem da sugestão, mas pode mudar', attr: 'oninput="alugDigitouParcela()"'}) +
+    campo('Parcelas pagas adiantado', 'adiantadas', 0, {type: 'number', ph: '0, 1 ou 2 · não são devolvidas', attr: 'min="0"'}) +
+    `<div class="alug-res" id="alug-res"></div>` +
+    `<div class="sec">Datas</div>` +
     campo('Data do contrato', 'inicio', hoje(), {req: true, type: 'date'}) +
     campo('1º vencimento', 'primeiroVenc', addMeses(hoje(), 1), {req: true, type: 'date'}) +
-    `<div class="full" id="sug-contrato"></div>` +
     campo('Observações', 'obs', '', {textarea: true, full: true});
-  abrirModal(devPre && !contratoAtivo(devPre.id) ? `Alugar ${nomeAp(devPre)}` : 'Novo contrato', campos, dados => {
+  abrirModal(devPre ? `Alugar ${nomeAp(devPre)}` : 'Alugar iPhone', campos, dados => {
     const novo = dados.clienteId === '__novo';
     let cli = novo ? null : clienteDe(dados.clienteId);
     const dev = aparelhoDe(dados.aparelhoId);
-    if (novo && !String(dados.novoNome || '').trim()) return 'Informe o nome do cliente novo.';
+    const nomeNovo = String(dados.novoNome || '').trim();
+    const cpfNovo = String(dados.novoCpf || '').trim();
+    const emailNovo = String(dados.novoEmail || '').trim();
+    if (novo && !nomeNovo) return 'Escreva o nome do cliente.';
     if (!novo && !cli) return 'Escolha o cliente ou "+ Cliente novo".';
-    if (!dev || dev.status === 'vendido' || contratoAtivo(dev.id)) return 'Escolha um aparelho disponível.';
+    if (novo && cpfNovo){
+      const igual = db.clients.find(c => String(c.cpf || '').replace(/\D/g, '') === cpfNovo.replace(/\D/g, ''));
+      if (igual) return `Já existe cliente com esse CPF: ${igual.nome}. Escolha o nome dele na lista.`;
+    }
+    if (!dev || dev.status === 'vendido' || contratoAtivo(dev.id)) return 'Escolha um iPhone disponível.';
+    const custoTxt = String(dados.custo || '').trim();
+    const pago = custoTxt ? valorBR(custoTxt) : num(dev.custoCompra);
+    if (!(pago >= 0)) return 'O valor pago no iPhone está inválido. Use só números, como 3200,00.';
     const prazo2 = parseInt(dados.prazo, 10);
-    if (!PRAZOS.includes(prazo2)) return 'Escolha o prazo do contrato.';
+    if (!PRAZOS.includes(prazo2)) return 'Escolha uma das parcelas (12, 24, 36 ou 48 meses).';
     const mensValor = valorBR(dados.mensalidade);
-    if (!(mensValor > 0)) return 'Informe a mensalidade.';
+    if (!(mensValor > 0)) return 'Escolha uma parcela ou digite o valor por mês.';
     const adiant = parseInt(dados.adiantadas || '0', 10);
     if (!(adiant >= 0 && adiant < prazo2)) return `Parcelas adiantadas: entre 0 e ${prazo2 - 1}.`;
     if (dados.primeiroVenc < dados.inicio) return 'O 1º vencimento não pode ser antes da data do contrato.';
     if (novo){
-      cli = {id: uid(), nome: dados.novoNome.trim(), cpf: String(dados.novoCpf || '').trim(), telefone: String(dados.novoTel || '').trim(), cidade: '', endereco: '', obs: ''};
+      cli = {id: uid(), nome: nomeNovo, cpf: cpfNovo, telefone: String(dados.novoTel || '').trim(), email: emailNovo, cidade: '', endereco: '', obs: ''};
       db.clients.push(cli);
     }
-    criarContrato(db, {clientId: cli.id, deviceId: dev.id, mensalidade: mensValor, adiantadas: adiant, parcelas: prazo2, inicio: dados.inicio, primeiroVenc: dados.primeiroVenc, obs: dados.obs.trim()});
+    if (r2(pago) !== r2(dev.custoCompra)) dev.custoCompra = r2(pago);
+    if (dev.status === 'manutencao') dev.status = 'estoque';
+    criarContrato(db, {clientId: cli.id, deviceId: dev.id, mensalidade: r2(mensValor), adiantadas: adiant, parcelas: prazo2, inicio: dados.inicio, primeiroVenc: dados.primeiroVenc, obs: dados.obs.trim()});
     salvar();
-    toast(`Alugado para ${cli.nome}. O aparelho agora aparece como alugado.`);
+    toast(`Alugado para ${cli.nome}: ${prazo2} parcelas de ${brl(mensValor)}. O iPhone saiu do estoque.`);
     return null;
   });
-  atualizarSugContrato(!mens);
+  atualizarAlugar();
+  if (cliPadrao === '__novo') document.querySelector('#mf [name=novoNome]')?.focus();
 }
 function encerrarContrato(id){
   const c = contratoDe(id);
@@ -1901,7 +2102,8 @@ const ACOES = {
   'novo-cliente': () => formCliente(),
   'editar-cliente': ds => formCliente(ds.id),
   'excluir-cliente': ds => excluirCliente(ds.id),
-  'novo-contrato': ds => formContrato(ds.cliente || '', ds.aparelho || ''),
+  'novo-contrato': ds => formContrato(ds.cliente || '', ds.aparelho || '', Number(ds.prazo) || 12),
+  'alug-plano': ds => alugEscolherPlano(Number(ds.v)),
   'encerrar-contrato': ds => encerrarContrato(ds.id),
   pagar: ds => formPagar(ds.id),
   desfazer: ds => desfazerPagamento(ds.id),
