@@ -163,3 +163,25 @@ alter table public.devices add column if not exists bateria int check (bateria i
 alter table public.devices add column if not exists condicao text not null default '';
 alter table public.devices add column if not exists acompanha text not null default '';
 alter table public.clients add column if not exists email text not null default '';
+
+-- ===== Links de pagamento por modelo e imagem de como pagar (06/12/2026) =====
+alter table public.settings add column if not exists links_modelo jsonb not null default '{}'::jsonb;
+alter table public.settings add column if not exists imagem_cobranca text not null default '';
+
+-- Pasta pública (Storage) para a imagem que vai junto na cobrança do WhatsApp.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('cobranca', 'cobranca', true, 5242880, array['image/png', 'image/jpeg', 'image/webp'])
+on conflict (id) do nothing;
+drop policy if exists "cobranca: dono ve" on storage.objects;
+create policy "cobranca: dono ve" on storage.objects for select to authenticated
+  using (bucket_id = 'cobranca' and (storage.foldername(name))[1] = (select auth.uid())::text);
+drop policy if exists "cobranca: dono envia" on storage.objects;
+create policy "cobranca: dono envia" on storage.objects for insert to authenticated
+  with check (bucket_id = 'cobranca' and (storage.foldername(name))[1] = (select auth.uid())::text);
+drop policy if exists "cobranca: dono troca" on storage.objects;
+create policy "cobranca: dono troca" on storage.objects for update to authenticated
+  using (bucket_id = 'cobranca' and (storage.foldername(name))[1] = (select auth.uid())::text)
+  with check (bucket_id = 'cobranca' and (storage.foldername(name))[1] = (select auth.uid())::text);
+drop policy if exists "cobranca: dono apaga" on storage.objects;
+create policy "cobranca: dono apaga" on storage.objects for delete to authenticated
+  using (bucket_id = 'cobranca' and (storage.foldername(name))[1] = (select auth.uid())::text);

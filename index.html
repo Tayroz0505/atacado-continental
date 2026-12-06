@@ -37,7 +37,6 @@ body::before{content:"";position:fixed;inset:-20%;z-index:-1;pointer-events:none
 @keyframes brilho{to{transform:translateX(120%)}}
 @keyframes pulso{0%{box-shadow:0 0 0 0 rgba(51,224,140,.55)}70%{box-shadow:0 0 0 9px rgba(51,224,140,0)}100%{box-shadow:0 0 0 0 rgba(51,224,140,0)}}
 @keyframes flutuar{50%{transform:translateY(-7px)}}
-@keyframes subirbarra{from{transform:translate(-50%,130%)}to{transform:translate(-50%,0)}}
 
 /* ===== Topo ===== */
 .top{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:18px;padding:12px 26px;background:rgba(6,6,6,.72);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
@@ -189,7 +188,7 @@ tr.sel td{background:rgba(201,162,39,.12)}
 .p-linha{margin-top:12px;font-size:12px;padding:6px 11px;border-radius:999px;background:#1c1c1c;color:var(--txt);font-weight:700}
 .plano.on .p-linha{background:var(--gold-g);color:#0a0a0a}
 .p-lucro{font-size:12px;color:var(--green2);font-weight:700}
-.sim-grid{display:grid;grid-template-columns:1.1fr .9fr;gap:14px;margin-bottom:110px}
+.sim-grid{display:grid;grid-template-columns:1.1fr .9fr;gap:14px;margin-bottom:16px}
 .big-num{font-size:70px;font-weight:800;letter-spacing:-.04em;font-variant-numeric:tabular-nums;background:var(--gold-g);-webkit-background-clip:text;background-clip:text;color:transparent;line-height:1.05;margin:14px 0 6px;display:inline-block}
 .pop{animation:pop .35s var(--ease)}
 .slider{-webkit-appearance:none;appearance:none;width:100%;height:8px;border-radius:99px;background:linear-gradient(90deg,var(--gold) var(--p,50%),#2a2a2a var(--p,50%));outline:none;margin:20px 0 6px;cursor:pointer}
@@ -205,7 +204,7 @@ tr.sel td{background:rgba(201,162,39,.12)}
 .res b{color:var(--txt);font-size:17px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .res.ok{color:var(--green2);font-weight:700}
 .res.ok b{color:var(--green2);font-size:24px}
-.simbar{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);width:min(1000px,calc(100% - 28px));display:flex;align-items:center;gap:14px;justify-content:space-between;background:rgba(14,14,14,.86);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid rgba(201,162,39,.38);border-radius:999px;padding:9px 9px 9px 24px;box-shadow:0 24px 60px -14px rgba(0,0,0,.9);z-index:15;animation:subirbarra .7s var(--ease) both}
+.simbar{position:relative;width:100%;margin:0 0 24px;display:flex;align-items:center;gap:14px;justify-content:space-between;background:rgba(14,14,14,.86);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid rgba(201,162,39,.38);border-radius:999px;padding:9px 9px 9px 24px;box-shadow:0 24px 60px -14px rgba(0,0,0,.9);animation:subir .6s var(--ease) both}
 .sb-txt{font-size:14px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .sb-txt b{color:var(--gold2)}
 .simbar .linha-acao{flex-shrink:0;flex-wrap:nowrap}
@@ -268,11 +267,56 @@ tr.sel td{background:rgba(201,162,39,.12)}
 .alug-res{grid-column:1/-1;font-size:13px;color:var(--mut);line-height:1.5}
 .alug-res b{color:var(--txt)}
 .f .vfix{font-size:18px;font-weight:800;padding-top:10px}
+/* ===== Financeiro por cliente ===== */
+.fin-filtros{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:6px 0 16px}
+.fin-filtros .n{display:inline-block;margin-left:6px;font-size:11px;padding:1px 7px;border-radius:99px;background:rgba(0,0,0,.25)}
+.busca{padding:11px 16px;border:1px solid #2a2a2a;border-radius:999px;background:#0b0b0b;color:var(--txt);min-width:260px;font:inherit}
+.busca:focus{outline:none;border-color:var(--gold);box-shadow:0 0 0 4px rgba(201,162,39,.16)}
+.fin-cli{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:16px 18px;margin-bottom:12px;animation:subir .5s var(--ease) both;animation-delay:calc(var(--i,0)*50ms)}
+.fin-cli-top{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:12px}
+.fin-cli-top .nome{font-size:18px}
+.fin-cli-tot{display:flex;gap:22px}
+.fin-cli-tot span{display:block;font-size:11px;color:var(--mut);font-weight:800;text-transform:uppercase;letter-spacing:.06em}
+.fin-cli-tot b{font-size:16px}
+.fin-ct{display:grid;grid-template-columns:minmax(190px,1.5fr) minmax(120px,1fr) minmax(140px,1.1fr) auto auto;gap:16px;align-items:center;padding:12px 14px;border:1px solid #232323;border-radius:16px;background:#0c0c0c;cursor:pointer;transition:border-color .25s,background .25s}
+.fin-ct:hover{border-color:#3a3320}
+.fin-ct.on{border-color:var(--gold);background:#13110a}
+.fin-ct + .fin-ct,.fin-parc + .fin-ct{margin-top:8px}
+.fin-acoes{justify-content:flex-end;flex-wrap:nowrap}
+.seta{display:inline-block;color:var(--mut);font-size:14px;transition:transform .25s;width:16px;text-align:center}
+.fin-ct.on .seta{transform:rotate(180deg);color:var(--gold2)}
+.fin-parc{margin:8px 0 2px;padding:12px;border:1px dashed #2a2a2a;border-radius:16px}
+.btn-zap{background:rgba(37,211,102,.12);border-color:rgba(37,211,102,.45);color:#5ee08f}
+.btn-zap:hover{border-color:#25d366;color:#8ff0b3}
+.wa.off{font-size:12px;color:var(--dim);cursor:not-allowed}
+/* ===== Cobrança pelo WhatsApp ===== */
+.sem-anim .fin-cli,.sem-anim .prog div{animation:none}
+.cob-grid{display:grid;grid-template-columns:1.3fr 1fr;gap:16px;align-items:start}
+.cob-grid textarea{padding:12px 14px;border:1px solid #2a2a2a;border-radius:14px;background:#0b0b0b;color:var(--txt);width:100%;font:inherit;font-size:13px;line-height:1.5;resize:vertical}
+.cob-grid .f span,.cob-img .lbl{display:block;margin-bottom:6px}
+.cob-img img{width:100%;max-height:320px;object-fit:contain;border-radius:14px;border:1px solid var(--line);background:#0b0b0b}
+/* ===== Links de pagamento por modelo ===== */
+.lk-row{display:grid;grid-template-columns:minmax(170px,1fr) 2fr auto;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.lk-row:last-child{border-bottom:0}
+.lk-row input{padding:11px 14px;border:1px solid #2a2a2a;border-radius:12px;background:#0b0b0b;color:var(--txt);width:100%;font:inherit}
+.lk-row input:focus{outline:none;border-color:var(--gold)}
+.img-cob{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}
+.img-cob img{width:180px;max-height:240px;object-fit:contain;border-radius:14px;border:1px solid var(--line);background:#0b0b0b}
+@media (max-width:820px){
+  .fin-ct{grid-template-columns:1fr 1fr}
+  .fin-acoes{grid-column:1/-1}
+  .cob-grid{grid-template-columns:1fr}
+  .lk-row{grid-template-columns:1fr}
+  .busca{min-width:0;width:100%}
+}
+/* Menu com 9 abas: aperta o espaço para caber sem cortar */
+@media (max-width:1400px){.nav a{padding:9px 10px;gap:6px}}
+@media (max-width:1200px) and (min-width:641px){.nav .ic{display:none}}
 @media (max-width:1040px){
   .hero,.sim-grid,.grid-painel{grid-template-columns:1fr}
   .planos{grid-template-columns:repeat(2,1fr)}
   .hero-txt h1{font-size:40px}
-  .sim-grid{margin-bottom:110px}
+  .sim-grid{margin-bottom:14px}
 }
 @media (max-width:640px){
   .top{flex-wrap:wrap;padding:10px 14px;gap:10px}
@@ -284,7 +328,7 @@ tr.sel td{background:rgba(201,162,39,.12)}
   .hero-txt h1{font-size:34px}
   .big-in{font-size:46px}
   .big-num{font-size:54px}
-  .simbar{border-radius:22px;flex-wrap:wrap;padding:12px 14px;gap:10px;bottom:10px}
+  .simbar{border-radius:22px;flex-wrap:wrap;padding:12px 14px;gap:10px}
   .simbar .linha-acao{width:100%}
   .simbar .linha-acao button{flex:1}
   .sb-txt{white-space:normal}
@@ -318,7 +362,7 @@ const SUPABASE_KEY = 'sb_publishable_koeQ9AdywVIT_Y3_SGPKmQ_cMJyEPvF';
 
 // ============ Constantes ============
 const TABELAS = ['devices', 'clients', 'maintenances', 'contracts', 'payments'];
-const DEFAULTS = {nomeLoja: 'Atacado Continental', pix: '', impostoPct: 0.75, multaDiaPct: 5, regua: {12: 5.5, 24: 6, 36: 6.5, 48: 7}};
+const DEFAULTS = {nomeLoja: 'Atacado Continental', pix: '', impostoPct: 0.75, multaDiaPct: 5, regua: {12: 5.5, 24: 6, 36: 6.5, 48: 7}, linksModelo: {}, imagemCobranca: ''};
 const PRAZOS = [12, 24, 36, 48];
 const FORMAS = ['Pix', 'Dinheiro', 'Cartão', 'Boleto', 'Transferência', 'Outra'];
 const CAPS = ['', '64 GB', '128 GB', '256 GB', '512 GB', '1 TB'];
@@ -342,7 +386,7 @@ const ICO = {
 const icone = k => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[k] || ''}</svg>`;
 
 // ============ Estado ============
-const ui = {view: 'inicio', id: null, filtro: 'abertas'};
+const ui = {view: 'inicio', id: null, filtro: 'ativos', finAberto: {}, finVer: {}, finBusca: '', cfgTodos: false};
 const sim = {custo: 0, prazo: 12, adiant: 0, mens: null, aparelhoId: ''};   // simulador da tela inicial
 let db = null;
 let sb = null;
@@ -587,7 +631,7 @@ function deLinha(row){
   return o;
 }
 function vazio(){ return {devices: [], maintenances: [], clients: [], contracts: [], payments: []}; }
-function normalizarSettings(s){ return {...clone(DEFAULTS), ...s, regua: {...DEFAULTS.regua, ...(s.regua || {})}}; }
+function normalizarSettings(s){ return {...clone(DEFAULTS), ...s, regua: {...DEFAULTS.regua, ...(s.regua || {})}, linksModelo: (s.linksModelo && typeof s.linksModelo === 'object') ? {...s.linksModelo} : {}, imagemCobranca: s.imagemCobranca || ''}; }
 function normalizar(d){
   const v = vazio();
   for (const k of Object.keys(v)) if (!Array.isArray(d[k])) d[k] = [];
@@ -675,18 +719,22 @@ function mensagemCobranca(p, cli, dev, c){
   } else {
     linhas.push(`Lembrando que a parcela ${p.numero}/${c.parcelas} do seu ${aparelho}, no valor de ${brl(p.valor)}, vence em ${fmtData(p.vencimento)}.`);
   }
-  if (db.settings.pix) linhas.push(`Chave Pix: ${db.settings.pix}`);
+  const link = linkDoModelo(dev?.modelo);
+  if (link) linhas.push(`Para pagar, é só acessar este link: ${link}`);
+  if (db.settings.imagemCobranca) linhas.push('Mandei junto uma imagem com o passo a passo de como pagar.');
+  if (db.settings.pix) linhas.push(link ? `Se preferir, pague por Pix. Chave: ${db.settings.pix}` : `Chave Pix: ${db.settings.pix}`);
   linhas.push('Qualquer dúvida, é só responder esta mensagem. Obrigado!');
   return linhas.join('\n');
 }
-function linkCobranca(p){
-  const c = contratoDe(p.contractId), cli = clienteDe(c?.clientId), dev = aparelhoDe(c?.deviceId);
-  const fone = String(cli?.telefone || '').replace(/\D/g, '');
-  if (!fone || !c) return null;
-  const numero = fone.length <= 11 ? '55' + fone : fone;
-  return `https://wa.me/${numero}?text=${encodeURIComponent(mensagemCobranca(p, cli, dev, c))}`;
+// Link de pagamento: um por modelo (todo mundo com o mesmo modelo recebe o mesmo link)
+const normTxt = x => String(x || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim();
+function linkDoModelo(modelo){
+  const k = normTxt(modelo);
+  if (!k) return '';
+  const achado = Object.entries(db.settings.linksModelo || {}).find(([m, u]) => normTxt(m) === k && u);
+  return achado ? achado[1] : '';
 }
-
+const foneWhats = cli => { const f = String(cli?.telefone || '').replace(/\D/g, ''); return !f ? '' : f.length <= 11 ? '55' + f : f; };
 // ============ Pedaços de tela ============
 function badgeSit(p){
   if (p.pagoEm) return `<span class="badge b-verde">Pago em ${fmtData(p.pagoEm)}</span>`;
@@ -696,33 +744,32 @@ function badgeSit(p){
   return `<span class="badge b-aberto">Em aberto</span>`;
 }
 
-function linhaParcela(p){
+function linhaParcela(p, compacto = false){
   const c = contratoDe(p.contractId), cli = clienteDe(c?.clientId), dev = aparelhoDe(c?.deviceId);
   let valorCel = brl(p.pagoEm ? p.valorPago : p.valor);
   if (p.pagoEm && num(p.multa) > 0) valorCel += `<div class="muted" style="font-size:12px">inclui multa ${brl(p.multa)}</div>`;
   if (!p.pagoEm && atrasada(p)) valorCel = `${brl(p.valor)}<div class="muted" style="font-size:12px">+ multa ${brl(multaAgora(p))} = <b>${brl(totalAgora(p))}</b></div>`;
-  const link = p.pagoEm ? null : linkCobranca(p);
-  const zap = p.pagoEm ? '' : (link
-    ? `<a class="wa" href="${link}" target="_blank" rel="noopener">WhatsApp</a>`
-    : `<span class="wa off" title="Cliente sem telefone cadastrado">WhatsApp</span>`);
+  const zap = p.pagoEm ? '' : (foneWhats(cli)
+    ? `<button class="btn-s btn-zap" data-act="cobrar" data-id="${p.id}">WhatsApp</button>`
+    : `<span class="wa off" title="Cliente sem telefone cadastrado">sem telefone</span>`);
   const acao = p.pagoEm
     ? `<button class="btn-s" data-act="desfazer" data-id="${p.id}">Desfazer</button>`
     : `<button class="btn-s btn-p" data-act="pagar" data-id="${p.id}">Pagar</button>`;
   return `<tr>
     <td>${fmtData(p.vencimento)}</td>
-    <td><span class="lnk" data-act="ir-cliente" data-id="${c?.clientId || ''}">${h(cli?.nome || '—')}</span></td>
-    <td><span class="lnk" data-act="ir-aparelho" data-id="${c?.deviceId || ''}">${h(dev ? nomeAp(dev) : '—')}</span></td>
+    ${compacto ? '' : `<td><span class="lnk" data-act="ir-cliente" data-id="${c?.clientId || ''}">${h(cli?.nome || '—')}</span></td>
+    <td><span class="lnk" data-act="ir-aparelho" data-id="${c?.deviceId || ''}">${h(dev ? nomeAp(dev) : '—')}</span></td>`}
     <td>${p.numero}/${c?.parcelas}</td>
     <td class="num">${valorCel}</td>
     <td>${badgeSit(p)}</td>
     <td><div class="linha-acao">${acao} ${zap}</div></td>
   </tr>`;
 }
-function tabelaParcelas(lista, vazioMsg = 'Nada aqui.'){
+function tabelaParcelas(lista, vazioMsg = 'Nada aqui.', compacto = false){
   if (!lista.length) return `<div class="vazio">${h(vazioMsg)}</div>`;
   return `<div class="tabela-wrap"><table>
-    <thead><tr><th>Vencimento</th><th>Cliente</th><th>Aparelho</th><th>Parcela</th><th class="num">Valor</th><th>Situação</th><th></th></tr></thead>
-    <tbody>${lista.map(linhaParcela).join('')}</tbody></table></div>`;
+    <thead><tr><th>Vencimento</th>${compacto ? '' : '<th>Cliente</th><th>Aparelho</th>'}<th>Parcela</th><th class="num">Valor</th><th>Situação</th><th></th></tr></thead>
+    <tbody>${lista.map(p => linhaParcela(p, compacto)).join('')}</tbody></table></div>`;
 }
 
 // ============ Valores que editam ao clicar (custo e aluguel) ============
@@ -1252,25 +1299,308 @@ function vContratos(){
   ${tabelaContratos(lista, 'todos')}`;
 }
 
+// ============ Financeiro: cada cliente com seus contratos ============
+const FIN_FILTROS = {ativos: 'Contratos ativos', atraso: 'Com atraso', encerrados: 'Encerrados', todos: 'Todos'};
+const parcelasDo = c => db.payments.filter(p => p.contractId === c.id).sort(porVencimento);
+function contratosFiltro(f){
+  return db.contracts.filter(c =>
+    f === 'todos' ? true :
+    f === 'ativos' ? c.status === 'ativo' :
+    f === 'encerrados' ? c.status !== 'ativo' :
+    db.payments.some(p => p.contractId === c.id && atrasada(p)));
+}
+function situacaoContrato(c){
+  const ps = parcelasDo(c), atr = ps.filter(atrasada);
+  if (atr.length){
+    const dias = Math.max(...atr.map(p => diasEntre(p.vencimento, hoje())));
+    return {cls: 'b-vermelho', txt: `Atrasado ${dias} dia${dias > 1 ? 's' : ''}`, ordem: 0};
+  }
+  if (c.status !== 'ativo') return {cls: 'b-estoque', txt: `Encerrado em ${fmtData(c.encerradoEm)}`, ordem: 3};
+  const prox = ps.find(p => !p.pagoEm);
+  if (!prox) return {cls: 'b-verde', txt: 'Quitado', ordem: 2};
+  if (prox.vencimento === hoje()) return {cls: 'b-aberto', txt: 'Vence hoje', ordem: 1};
+  return {cls: 'b-verde', txt: 'Em dia', ordem: 1};
+}
+function cardContratoFin(c){
+  const dev = aparelhoDe(c.deviceId), ps = parcelasDo(c);
+  const pagasL = ps.filter(p => p.pagoEm), abertas = ps.filter(p => !p.pagoEm);
+  const prox = abertas[0] || null;
+  const sit = situacaoContrato(c), aberto = !!ui.finAberto[c.id];
+  const ver = ui.finVer[c.id] || 'abertas';
+  const semLink = c.status === 'ativo' && !linkDoModelo(dev?.modelo);
+  const lista = ver === 'abertas' ? abertas : ver === 'pagas' ? pagasL.slice().reverse() : ps;
+  return `<div class="fin-ct ${aberto ? 'on' : ''}" data-act="fin-abrir" data-id="${c.id}" title="Clique para ${aberto ? 'fechar' : 'ver as parcelas'}">
+      <div><b>${h(dev ? nomeAp(dev) : 'Aparelho apagado')}</b><div class="muted" style="font-size:12px;margin-top:2px">${brl(c.mensalidade)} por mês · ${c.parcelas} meses${semLink ? ' · <span style="color:var(--gold2)">sem link de pagamento</span>' : ''}</div></div>
+      <div><div style="font-size:12px;margin-bottom:5px"><b>${pagasL.length}</b> de ${c.parcelas} pagas</div><div class="prog"><div style="width:${c.parcelas ? pagasL.length / c.parcelas * 100 : 0}%"></div></div></div>
+      <div style="font-size:13px">${prox ? `Próxima: <b>${fmtData(prox.vencimento)}</b><div class="muted" style="font-size:12px">${brl(prox.valor)} · parcela ${prox.numero}/${c.parcelas}</div>` : '<span class="muted">Nenhuma parcela em aberto</span>'}</div>
+      <div><span class="badge ${sit.cls}">${sit.txt}</span></div>
+      <div class="linha-acao fin-acoes">
+        ${prox ? `<button class="btn-s btn-p" data-act="pagar" data-id="${prox.id}">Pagar</button><button class="btn-s btn-zap" data-act="cobrar" data-id="${prox.id}">Cobrar</button>` : ''}
+        <span class="seta" aria-hidden="true">▾</span>
+      </div>
+    </div>
+    ${aberto ? `<div class="fin-parc">
+      <div class="linha-acao" style="margin-bottom:10px">${[['abertas', `Em aberto (${abertas.length})`], ['pagas', `Pagas (${pagasL.length})`], ['todas', `Todas (${ps.length})`]].map(([k, l]) => `<button class="btn-s ${ver === k ? 'btn-p' : ''}" data-act="fin-ver" data-id="${c.id}" data-v="${k}">${l}</button>`).join('')}</div>
+      ${tabelaParcelas(lista, ver === 'abertas' ? 'Nenhuma parcela em aberto neste contrato.' : 'Nada aqui.', true)}
+    </div>` : ''}`;
+}
+function htmlFinLista(){
+  const filtro = FIN_FILTROS[ui.filtro] ? ui.filtro : 'ativos';
+  const busca = normTxt(ui.finBusca);
+  const grupos = new Map();
+  for (const c of contratosFiltro(filtro)){
+    if (!grupos.has(c.clientId)) grupos.set(c.clientId, []);
+    grupos.get(c.clientId).push(c);
+  }
+  let lista = [...grupos.entries()].map(([cid, cts]) => {
+    const cli = clienteDe(cid);
+    cts.sort((a, b) => situacaoContrato(a).ordem - situacaoContrato(b).ordem || b.inicio.localeCompare(a.inicio));
+    const ps = cts.flatMap(parcelasDo);
+    const prox = ps.filter(p => !p.pagoEm).sort(porVencimento)[0];
+    const texto = normTxt([cli?.nome, cli?.cpf, cli?.telefone, ...cts.map(c => { const d = aparelhoDe(c.deviceId); return d ? nomeAp(d) : ''; })].join(' '));
+    return {cli, cts, ps, ordem: Math.min(...cts.map(c => situacaoContrato(c).ordem)), prox: prox ? prox.vencimento : '9999', texto};
+  });
+  if (busca) lista = lista.filter(g => g.texto.includes(busca) || (busca.replace(/\D/g, '') && g.texto.replace(/\D/g, '').includes(busca.replace(/\D/g, ''))));
+  lista.sort((a, b) => a.ordem - b.ordem || a.prox.localeCompare(b.prox) || String(a.cli?.nome || '').localeCompare(String(b.cli?.nome || ''), 'pt-BR'));
+  if (!lista.length) return `<div class="vazio">${busca ? 'Ninguém encontrado com essa busca.' : filtro === 'atraso' ? 'Nenhum cliente com parcela atrasada.' : 'Nenhum contrato aqui. Para criar um, vá em Estoque e clique em Alugar.'}</div>`;
+  return lista.map((g, i) => {
+    const aberto = somar(g.ps.filter(p => !p.pagoEm), 'valor'), atr = somar(g.ps.filter(atrasada), 'valor');
+    const pago = somar(g.ps.filter(p => p.pagoEm), 'valorPago');
+    return `<div class="fin-cli" style="--i:${i}">
+      <div class="fin-cli-top">
+        <div><span class="nome lnk" data-act="ir-cliente" data-id="${g.cli?.id || ''}">${h(g.cli?.nome || 'Cliente apagado')}</span><div class="muted" style="font-size:12px;margin-top:3px">${h(g.cli?.telefone || 'sem telefone')}${g.cli?.cpf ? ' · CPF ' + h(g.cli.cpf) : ''} · ${g.cts.length} contrato${g.cts.length > 1 ? 's' : ''}</div></div>
+        <div class="fin-cli-tot">
+          <div><span>Já pagou</span><b>${brl(pago)}</b></div>
+          <div><span>Em aberto</span><b>${brl(aberto)}</b></div>
+          ${atr ? `<div><span>Em atraso</span><b style="color:var(--red2)">${brl(atr)}</b></div>` : ''}
+        </div>
+      </div>
+      ${g.cts.map(cardContratoFin).join('')}
+    </div>`;
+  }).join('');
+}
+function atualizarFin(){
+  const l = document.getElementById('fin-lista');
+  if (!l) return render();
+  l.classList.add('sem-anim');
+  l.innerHTML = htmlFinLista();
+}
 function vFinanceiro(){
   const T = hoje(), mes = T.slice(0, 7);
   const abertas = db.payments.filter(p => !p.pagoEm);
   const atrasadas = abertas.filter(atrasada);
   const pagas = db.payments.filter(p => p.pagoEm);
-  const filtros = {abertas: 'Em aberto', atrasadas: 'Atrasadas', pagas: 'Pagas', todas: 'Todas'};
-  const base = {abertas, atrasadas, pagas, todas: db.payments}[ui.filtro] || abertas;
-  const lista = base.slice().sort(ui.filtro === 'pagas' ? (a, b) => b.pagoEm.localeCompare(a.pagoEm) : porVencimento);
   const multaTot = r2(atrasadas.reduce((s, p) => s + multaAgora(p), 0));
+  if (!FIN_FILTROS[ui.filtro]) ui.filtro = 'ativos';
   return `
-  <div class="bar"><div><h1>Financeiro</h1><div class="sub">Parcelas, pagamentos e cobranças pelo WhatsApp</div></div></div>
+  <div class="bar"><div><h1>Financeiro</h1><div class="sub">Cada cliente com seus contratos. Clique no contrato para ver as parcelas.</div></div></div>
   <div class="kpis">
     ${kpi('Em aberto', brl(somar(abertas, 'valor')), `${abertas.length} parcela(s) não paga(s)`)}
     ${kpi('Em atraso', brl(somar(atrasadas, 'valor')), `${atrasadas.length} parcela(s) vencida(s)`, atrasadas.length ? 'bad' : 'ok')}
     ${kpi('Multa a cobrar', brl(multaTot), `total a cobrar hoje: ${brl(r2(somar(atrasadas, 'valor') + multaTot))}`, multaTot ? 'warn' : '')}
     ${kpi('Recebido em ' + nomeMes(T), brl(somar(pagas.filter(p => p.pagoEm.slice(0, 7) === mes), 'valorPago')), 'pagamentos do mês')}
   </div>
-  <div class="tabs linha-acao" style="margin:6px 0 14px">${Object.entries(filtros).map(([k, l]) => `<button class="${ui.filtro === k ? 'btn-p' : ''}" data-act="filtro" data-v="${k}">${l}</button>`).join('')}</div>
-  ${tabelaParcelas(lista, 'Nada nesse filtro.')}`;
+  <div class="fin-filtros">
+    <div class="linha-acao">${Object.entries(FIN_FILTROS).map(([k, l]) => `<button class="${ui.filtro === k ? 'btn-p' : ''}" data-act="filtro" data-v="${k}">${l}<span class="n">${contratosFiltro(k).length}</span></button>`).join('')}</div>
+    <input id="fin-busca" class="busca" type="search" placeholder="Buscar cliente, CPF ou iPhone" value="${h(ui.finBusca)}" autocomplete="off">
+  </div>
+  <div id="fin-lista">${htmlFinLista()}</div>`;
+}
+
+// ============ Cobrança pelo WhatsApp: mensagem com o link do modelo + imagem de como pagar ============
+const cob = {url: '', arquivo: null};
+async function paraPng(blob, max = 2000){
+  const bmp = await createImageBitmap(blob);
+  const esc = Math.min(1, max / Math.max(bmp.width, bmp.height));
+  const cv = document.createElement('canvas');
+  cv.width = Math.round(bmp.width * esc);
+  cv.height = Math.round(bmp.height * esc);
+  cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);
+  return await new Promise((ok, erro) => cv.toBlob(b => b ? ok(b) : erro(new Error('Não consegui converter a imagem.')), 'image/png'));
+}
+async function arquivoCobranca(){
+  const url = db.settings.imagemCobranca;
+  if (!url) return null;
+  if (cob.url === url && cob.arquivo) return cob.arquivo;
+  const r = await fetch(url);
+  if (!r.ok) throw new Error('Não consegui baixar a imagem de como pagar.');
+  let b = await r.blob();
+  if (b.type !== 'image/png') b = await paraPng(b);
+  cob.url = url;
+  cob.arquivo = new File([b], 'como-pagar.png', {type: 'image/png'});
+  return cob.arquivo;
+}
+function formCobrar(pid){
+  const p = db.payments.find(x => x.id === pid);
+  if (!p) return;
+  const c = contratoDe(p.contractId), cli = clienteDe(c?.clientId), dev = aparelhoDe(c?.deviceId);
+  const fone = foneWhats(cli);
+  if (!fone) return alert(`${cli?.nome || 'Este cliente'} não tem telefone cadastrado. Coloque o telefone na página do cliente.`);
+  const link = linkDoModelo(dev?.modelo), img = db.settings.imagemCobranca;
+  const avisos = [];
+  if (!link) avisos.push(`O modelo ${dev?.modelo || 'deste iPhone'} ainda não tem link de pagamento. Coloque em Configurações › Links de pagamento por modelo.`);
+  if (!img) avisos.push('Ainda não há imagem de como pagar. Envie em Configurações › Imagem de como pagar.');
+  document.getElementById('modal-root').innerHTML = `<div class="over" id="over"><div class="modal">
+    <h3>Cobrar ${h(cli.nome)} pelo WhatsApp</h3>
+    ${avisos.map(a => `<div class="aviso">${h(a)}</div>`).join('')}
+    <div class="cob-grid">
+      <label class="f"><span class="lbl">Mensagem (pode editar antes de enviar)</span><textarea id="cob-texto" rows="12">${h(mensagemCobranca(p, cli, dev, c))}</textarea></label>
+      ${img ? `<div class="cob-img"><span class="lbl">Imagem que vai junto</span><img src="${h(img)}" alt="Imagem de como pagar"></div>` : ''}
+    </div>
+    ${img ? '<div class="muted" style="font-size:12px;margin-top:12px;line-height:1.5">Ao clicar em <b>Abrir WhatsApp</b>, a imagem fica copiada. Quando a conversa abrir, aperte <b>Ctrl+V</b> para colar a imagem e envie. No celular, use <b>Compartilhar</b>: a imagem e a mensagem vão juntas.</div>' : ''}
+    <div class="erro" id="merr"></div>
+    <div class="acoes" style="flex-wrap:wrap">
+      <button type="button" data-act="fechar">Cancelar</button>
+      <button type="button" data-act="cob-copiar">Copiar mensagem</button>
+      ${img ? '<button type="button" data-act="cob-copiar-img">Copiar imagem</button>' : ''}
+      <button type="button" id="cob-share" data-act="cob-compartilhar" style="display:none">Compartilhar imagem + mensagem</button>
+      <button type="button" class="btn-v" data-act="cob-abrir" data-fone="${fone}">Abrir WhatsApp</button>
+    </div>
+  </div></div>`;
+  if (img) arquivoCobranca().then(arq => {
+    const b = document.getElementById('cob-share');
+    if (b && navigator.canShare && navigator.canShare({files: [arq]})) b.style.display = '';
+  }).catch(e => { const m = document.getElementById('merr'); if (m) m.textContent = e.message; });
+}
+const textoCobranca = () => document.getElementById('cob-texto')?.value || '';
+async function copiarImagemCobranca(){
+  if (!navigator.clipboard?.write || !window.ClipboardItem) return false;
+  try { await navigator.clipboard.write([new ClipboardItem({'image/png': arquivoCobranca()})]); return true; }
+  catch (_) { return false; }
+}
+const AJUDA_IMG = 'A imagem não foi copiada sozinha. Clique com o botão direito na imagem ao lado, escolha <b>Copiar imagem</b> e cole na conversa com <b>Ctrl+V</b>.';
+async function cobAbrir(ds){
+  const url = `https://wa.me/${ds.fone}?text=${encodeURIComponent(textoCobranca())}`;
+  const temImg = !!db.settings.imagemCobranca;
+  const copiou = temImg ? await copiarImagemCobranca() : false;
+  const w = window.open(url, '_blank');
+  const m = document.getElementById('merr');
+  if (!w){
+    if (m) m.innerHTML = `O navegador bloqueou a janela. <a class="lnk" href="${h(url)}" target="_blank" rel="noopener">Clique aqui para abrir o WhatsApp</a>.${temImg && !copiou ? '<br>' + AJUDA_IMG : ''}`;
+    return;
+  }
+  w.opener = null;
+  if (temImg && !copiou){ if (m) m.innerHTML = 'A conversa abriu no WhatsApp. ' + AJUDA_IMG; return; }
+  fecharModal();
+  toast(copiou ? 'Imagem copiada. Na conversa, aperte Ctrl+V para colar e envie.' : 'Conversa aberta no WhatsApp.');
+}
+async function cobCopiarImagem(){
+  const m = document.getElementById('merr');
+  if (await copiarImagemCobranca()){ if (m) m.textContent = ''; toast('Imagem copiada. Cole na conversa com Ctrl+V.'); }
+  else if (m) m.innerHTML = AJUDA_IMG;
+}
+async function cobCopiar(){
+  try { await navigator.clipboard.writeText(textoCobranca()); toast('Mensagem copiada.'); }
+  catch (_) { const m = document.getElementById('merr'); if (m) m.textContent = 'Não consegui copiar. Selecione o texto e copie com Ctrl+C.'; }
+}
+async function cobCompartilhar(){
+  try {
+    const arq = await arquivoCobranca();
+    await navigator.share({files: [arq], text: textoCobranca()});
+    fecharModal();
+  } catch (e) {
+    if (e?.name !== 'AbortError'){ const m = document.getElementById('merr'); if (m) m.textContent = 'Não deu para compartilhar por aqui. Use Abrir WhatsApp.'; }
+  }
+}
+
+// ============ Configurações: links por modelo e imagem de como pagar ============
+function modelosParaLinks(){
+  const vistos = new Map();
+  const add = m => { const k = normTxt(m); if (k && !vistos.has(k)) vistos.set(k, String(m).trim()); };
+  db.devices.forEach(d => add(d.modelo));
+  Object.keys(db.settings.linksModelo || {}).forEach(add);
+  const porNomeModelo = (a, b) => a.localeCompare(b, 'pt-BR', {numeric: true});
+  return {usados: [...vistos.values()].sort(porNomeModelo), outros: MODELOS.filter(m => !vistos.has(normTxt(m)))};
+}
+function linhaLink(m){
+  const k = normTxt(m);
+  const nomes = db.contracts.filter(c => c.status === 'ativo' && normTxt(aparelhoDe(c.deviceId)?.modelo) === k).map(c => clienteDe(c.clientId)?.nome).filter(Boolean);
+  const qtd = db.devices.filter(d => normTxt(d.modelo) === k && d.status !== 'vendido').length;
+  const url = linkDoModelo(m);
+  return `<div class="lk-row">
+    <div><b>${h(m)}</b><div class="muted" style="font-size:12px;margin-top:2px">${nomes.length ? `${nomes.length} contrato${nomes.length > 1 ? 's' : ''} ativo${nomes.length > 1 ? 's' : ''}: ${h(nomes.join(', '))}` : qtd ? `${qtd} no estoque, sem contrato ativo` : 'nenhum iPhone deste modelo ainda'}</div></div>
+    <input name="lk" data-modelo="${h(m)}" value="${h(url)}" placeholder="Cole aqui o link de pagamento do ${h(m)}" inputmode="url" autocomplete="off">
+    <div>${url ? `<a class="lnk" href="${h(url)}" target="_blank" rel="noopener">Testar link</a>` : '<span class="muted" style="font-size:12px">sem link</span>'}</div>
+  </div>`;
+}
+function cardsCobrancaConfig(){
+  const {usados, outros} = modelosParaLinks();
+  const img = db.settings.imagemCobranca;
+  return `
+  <form id="links-form" class="card">
+    <h2>Links de pagamento por modelo</h2>
+    <p class="muted" style="margin-top:-4px">Cada modelo tem um link de pagamento. Todo cliente que alugar aquele modelo recebe o mesmo link na cobrança pelo WhatsApp.</p>
+    ${usados.length ? usados.map(linhaLink).join('') : '<div class="vazio">Coloque um iPhone no estoque para o modelo aparecer aqui.</div>'}
+    ${outros.length ? `<details style="margin-top:12px"><summary class="lnk">Mostrar outros modelos (${outros.length})</summary>${outros.map(linhaLink).join('')}</details>` : ''}
+    <div class="acoes"><button class="btn-p" type="submit">Salvar links</button></div>
+  </form>
+  <div class="card">
+    <h2>Imagem de como pagar</h2>
+    <p class="muted" style="margin-top:-4px">Vai junto com a mensagem de cobrança no WhatsApp, explicando como pagar a mensalidade.</p>
+    <div class="img-cob">
+      ${img ? `<img src="${h(img)}" alt="Imagem de como pagar">` : '<div class="vazio" style="width:180px;margin:0">Nenhuma imagem ainda</div>'}
+      <div class="linha-acao"><button class="btn-p" data-act="cob-img-enviar">${img ? 'Trocar imagem' : 'Enviar imagem'}</button>${img ? '<button class="btn-d" data-act="cob-img-remover">Tirar imagem</button>' : ''}</div>
+    </div>
+  </div>`;
+}
+function salvarLinks(form){
+  const novo = {...(db.settings.linksModelo || {})};
+  const entradas = [...form.querySelectorAll('input[name=lk]')];
+  for (const inp of entradas){
+    const v = inp.value.trim();
+    if (v && !/^https?:\/\/\S+$/i.test(v)) return alert(`O link do ${inp.dataset.modelo} precisa começar com https:// e não pode ter espaços.`);
+  }
+  for (const inp of entradas){
+    const m = inp.dataset.modelo, v = inp.value.trim();
+    for (const k of Object.keys(novo)) if (normTxt(k) === normTxt(m)) delete novo[k];
+    if (v) novo[m] = v;
+  }
+  db.settings = {...db.settings, linksModelo: novo};
+  salvar();
+  render();
+  toast('Links de pagamento salvos.');
+}
+const caminhoImagem = url => { const m = String(url || '').match(/\/object\/public\/cobranca\/(.+)$/); return m ? decodeURIComponent(m[1]) : ''; };
+function apagarImagemAntiga(url){ const c = caminhoImagem(url); if (c) sb.storage.from('cobranca').remove([c]).catch(() => {}); }
+function enviarImagemCobranca(){
+  const inp = document.createElement('input');
+  inp.type = 'file';
+  inp.accept = 'image/png,image/jpeg,image/webp';
+  inp.onchange = async () => {
+    const arq = inp.files[0];
+    if (!arq) return;
+    if (arq.size > 15 * 1024 * 1024) return alert('Imagem muito grande. Use uma de até 15 MB.');
+    try {
+      status('Enviando a imagem…');
+      let png = await paraPng(arq);
+      if (png.size > 4.8 * 1024 * 1024) png = await paraPng(arq, 1300);
+      if (png.size > 4.8 * 1024 * 1024) throw new Error('a imagem continua grande demais. Tente uma menor.');
+      const {data: u} = await sb.auth.getUser();
+      const caminho = `${u.user.id}/como-pagar-${Date.now()}.png`;
+      const {error} = await sb.storage.from('cobranca').upload(caminho, png, {contentType: 'image/png'});
+      if (error) throw error;
+      const antiga = db.settings.imagemCobranca;
+      db.settings = {...db.settings, imagemCobranca: sb.storage.from('cobranca').getPublicUrl(caminho).data.publicUrl};
+      cob.arquivo = null;
+      salvar();
+      render();
+      toast('Imagem de como pagar salva.');
+      apagarImagemAntiga(antiga);
+    } catch (e) {
+      status('Erro ao enviar a imagem', 'erro');
+      alert('Não consegui enviar a imagem: ' + (e?.message || e));
+    }
+  };
+  inp.click();
+}
+function removerImagemCobranca(){
+  if (!confirm('Tirar a imagem de como pagar? A cobrança passa a ir só com a mensagem.')) return;
+  const antiga = db.settings.imagemCobranca;
+  db.settings = {...db.settings, imagemCobranca: ''};
+  cob.arquivo = null;
+  salvar();
+  render();
+  apagarImagemAntiga(antiga);
 }
 
 // ============ OnLocker (bloqueio e rastreio) ============
@@ -1562,12 +1892,13 @@ function vOnlocker(){
 function vConfig(){
   const s = db.settings, r = s.regua;
   return `
-  <div class="bar"><div><h1>Configurações</h1><div class="sub">Regras financeiras, dados da loja e backup</div></div></div>
+  <div class="bar"><div><h1>Configurações</h1><div class="sub">Links de pagamento, cobrança, regras financeiras e backup</div></div></div>
+  ${cardsCobrancaConfig()}
   <form id="cfg-form" class="card">
     <h2>Loja e cobrança</h2>
     <div class="form">
       ${campo('Nome da loja', 'nomeLoja', s.nomeLoja, {req: true})}
-      ${campo('Chave Pix (vai na cobrança do WhatsApp)', 'pix', s.pix, {ph: 'CPF, e-mail, telefone ou chave aleatória'})}
+      ${campo('Chave Pix (opcional, vai como alternativa na cobrança)', 'pix', s.pix, {ph: 'CPF, e-mail, telefone ou chave aleatória'})}
       ${campo('Imposto sobre o que entra (%)', 'impostoPct', fmtNum(s.impostoPct), {im: 'decimal'})}
       ${campo('Multa por atraso (% ao dia)', 'multaDiaPct', fmtNum(s.multaDiaPct), {im: 'decimal'})}
     </div>
@@ -1979,6 +2310,7 @@ function salvarConfig(fd){
     novaRegua[p] = meses;
   }
   db.settings = {
+    ...db.settings,
     nomeLoja: String(g('nomeLoja')).trim() || 'Atacado Continental',
     pix: String(g('pix')).trim(),
     impostoPct: imposto,
@@ -2102,6 +2434,15 @@ const ACOES = {
   'novo-cliente': () => formCliente(),
   'editar-cliente': ds => formCliente(ds.id),
   'excluir-cliente': ds => excluirCliente(ds.id),
+  'fin-abrir': ds => { ui.finAberto[ds.id] = !ui.finAberto[ds.id]; atualizarFin(); },
+  'fin-ver': ds => { ui.finVer[ds.id] = ds.v; atualizarFin(); },
+  cobrar: ds => formCobrar(ds.id),
+  'cob-abrir': ds => cobAbrir(ds),
+  'cob-copiar': () => cobCopiar(),
+  'cob-copiar-img': () => cobCopiarImagem(),
+  'cob-compartilhar': () => cobCompartilhar(),
+  'cob-img-enviar': () => enviarImagemCobranca(),
+  'cob-img-remover': () => removerImagemCobranca(),
   'novo-contrato': ds => formContrato(ds.cliente || '', ds.aparelho || '', Number(ds.prazo) || 12),
   'alug-plano': ds => alugEscolherPlano(Number(ds.v)),
   'encerrar-contrato': ds => encerrarContrato(ds.id),
@@ -2182,6 +2523,7 @@ document.addEventListener('change', e => {
 // OnLocker: guarda o CPF e os seletores enquanto a pessoa digita ou escolhe
 document.addEventListener('input', e => {
   if (e.target.id === 'onl-cpf') onl.cpf = e.target.value;
+  if (e.target.id === 'fin-busca'){ ui.finBusca = e.target.value; atualizarFin(); }
 });
 document.addEventListener('change', e => {
   const t = e.target;
@@ -2213,6 +2555,9 @@ document.addEventListener('submit', async ev => {
   } else if (ev.target.id === 'cfg-form'){
     ev.preventDefault();
     salvarConfig(new FormData(ev.target));
+  } else if (ev.target.id === 'links-form'){
+    ev.preventDefault();
+    salvarLinks(ev.target);
   }
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') fecharModal(); });
