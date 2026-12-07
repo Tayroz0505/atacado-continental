@@ -646,12 +646,20 @@ function normalizar(d){
 }
 
 // ============ Banco de dados (Supabase) ============
+// O Supabase devolve no máximo 1000 linhas por consulta. Por isso lê em blocos até acabar a tabela.
+async function lerTudo(tabela){
+  const bloco = 1000, linhas = [];
+  for (let de = 0; ; de += bloco){
+    const {data, error} = await sb.from(tabela).select('*').order('created_at', {ascending: true}).order('id', {ascending: true}).range(de, de + bloco - 1);
+    if (error) throw error;
+    linhas.push(...data);
+    if (data.length < bloco) return linhas;
+  }
+}
 async function carregarBanco(){
   const d = vazio();
   for (const t of TABELAS){
-    const {data, error} = await sb.from(t).select('*').order('created_at', {ascending: true});
-    if (error) throw error;
-    d[t] = data.map(deLinha);
+    d[t] = (await lerTudo(t)).map(deLinha);
     snap[t] = {};
     for (const r of d[t]) snap[t][r.id] = JSON.stringify(r);
   }
@@ -2101,7 +2109,6 @@ function dadosPreContrato(c){
     phone: String(cli?.telefone || '').replace(/\D/g, ''),
     email: cli?.email || '',
     imei: dev?.imei || '',
-    ...(dev?.serie ? {device_serial: dev.serie} : {}),
     desired_model: dev ? nomeAp(dev) : '',
     first_installment_date: c.primeiroVenc || '',
     installments_count: c.parcelas,
