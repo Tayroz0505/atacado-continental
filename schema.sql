@@ -185,3 +185,23 @@ create policy "cobranca: dono troca" on storage.objects for update to authentica
 drop policy if exists "cobranca: dono apaga" on storage.objects;
 create policy "cobranca: dono apaga" on storage.objects for delete to authenticated
   using (bucket_id = 'cobranca' and (storage.foldername(name))[1] = (select auth.uid())::text);
+
+-- ===== Custos fixos da operação (07/12/2026) =====
+-- Mensalidade do OnLocker, internet, contador etc. Entram no lucro líquido do Painel.
+create table if not exists public.costs (
+  id text primary key,
+  user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  nome text not null,
+  categoria text not null default '',
+  valor numeric(12,2) not null default 0 check (valor >= 0),
+  frequencia text not null default 'mensal' check (frequencia in ('mensal','anual')),
+  dia_venc int check (dia_venc between 1 and 31),
+  inicio date not null default current_date,
+  fim date,
+  obs text not null default '',
+  created_at timestamptz not null default now()
+);
+create index if not exists costs_user_idx on public.costs(user_id);
+alter table public.costs enable row level security;
+create policy "dono acessa custos" on public.costs for all to authenticated
+  using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));

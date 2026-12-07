@@ -7,11 +7,17 @@
 //
 // A chave do OnLocker fica no segredo ONLOCKER_API_KEY e nunca vai para o navegador.
 // Esta função só LÊ do OnLocker. Não bloqueia, não desbloqueia e não cria nada lá.
+//
+// Rotas usadas (todas em /api/integration, as únicas que a chave da loja libera):
+//  contract-schema, devices (paginado), devices/{id}/contract, customers (paginado),
+//  customer-status/{cpf} e contracts/latest/{cpf}.
 
 import { createClient, SupabaseClient } from "npm:@supabase/supabase-js@2";
 
 const BASE = "https://mdm.onlocker.com.br";
 const LIMITE_CPFS = 500;
+const POR_PAGINA = 200;
+const MAX_PAGINAS = 25;
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -65,15 +71,39 @@ function situacao(r: Resposta): string {
 
 function lista(dados: any): any[] {
   if (Array.isArray(dados)) return dados;
-  for (const k of ["data", "items", "devices", "customers", "results", "rows"]) {
+  for (const k of ["devices", "customers", "contracts", "data", "items", "results", "rows"]) {
     if (Array.isArray(dados?.[k])) return dados[k];
   }
   return [];
 }
 
+// Lê todas as páginas de uma lista (devices ou customers)
+async function todasAsPaginas(chave: string, rota: string): Promise<{ sit: string; itens: any[] }> {
+  const itens: any[] = [];
+  for (let pagina = 1; pagina <= MAX_PAGINAS; pagina++) {
+    const r = await pegar(chave, `${rota}?page=${pagina}&limit=${POR_PAGINA}`);
+    const sit = situacao(r);
+    if (sit !== "ok") return { sit, itens };
+    const parte = lista(r.dados);
+    itens.push(...parte);
+    const total = Number(r.dados?.total);
+    if (parte.length < POR_PAGINA || (Number.isFinite(total) && itens.length >= total)) break;
+  }
+  return { sit: "ok", itens };
+}
+
+// Faz as consultas de 4 em 4 para não estourar o limite do OnLocker
+async function emLotes<T>(itens: T[], fn: (x: T) => Promise<Resposta>): Promise<Resposta[]> {
+  const saida: Resposta[] = [];
+  for (let i = 0; i < itens.length; i += 4) {
+    saida.push(...await Promise.all(itens.slice(i, i + 4).map(fn)));
+  }
+  return saida;
+}
+
 type Linha = { tipo: string; chave: string; dados: unknown };
 
-async function gravar(admin: SupabaseClient, userId: string, tipo: string, linhas: Linha[], agora: string) {
+async function gravar(admin: SupabaseClient, userId: string, tipo: string, linhas: Linha[], agora: string, limpar = true) {
   if (linhas.length) {
     const rows = linhas.map((l) => ({ user_id: userId, tipo: l.tipo, chave: l.chave, dados: l.dados, atualizado_em: agora }));
     for (let i = 0; i < rows.length; i += 500) {
@@ -81,7 +111,8 @@ async function gravar(admin: SupabaseClient, userId: string, tipo: string, linha
       if (error) throw error;
     }
   }
-  // Tira o que sumiu do OnLocker (só roda quando a leitura daquele tipo deu certo)
+  if (!limpar) return;
+  // Tira o que sumiu do OnLocker (só roda quando a leitura daquele tipo deu certo por completo)
   const { error } = await admin.from("onlocker_dados").delete()
     .eq("user_id", userId).eq("tipo", tipo).lt("atualizado_em", agora);
   if (error) throw error;
@@ -116,64 +147,84 @@ async function sincronizarUsuario(admin: SupabaseClient, chave: string, userId: 
       resumo.aparelhos_disponiveis = disp.length;
     }
 
-    // 2) Todos os aparelhos da loja (a chave atual ainda não libera; quando liberar, passa a vir sozinho)
-    const aparelhos: Linha[] = [];
-    let sitAparelhos = "ok";
-    for (let pagina = 1; pagina <= 20; pagina++) {
-      const r = await pegar(chave, `/api/devices?page=${pagina}&limit=200&status=all`);
-      sitAparelhos = situacao(r);
-      if (sitAparelhos !== "ok") break;
-      const itens = lista(r.dados);
-      itens.forEach((a: any, i: number) => aparelhos.push({
-        tipo: "aparelho", chave: String(a.id ?? a.serial_number ?? a.imei ?? `${pagina}-${i}`), dados: a,
-      }));
-      if (itens.length < 200) break;
-    }
-    resumo.aparelhos = sitAparelhos;
-    if (sitAparelhos === "ok") {
+    // 2) Todos os aparelhos da loja (bateria, online, bloqueado, localização…)
+    const ap = await todasAsPaginas(chave, "/api/integration/devices");
+    resumo.aparelhos = ap.sit;
+    const aparelhos: Linha[] = ap.itens.map((a: any, i: number) => ({
+      tipo: "aparelho", chave: String(a.id ?? a.serial_number ?? a.imei ?? i), dados: a,
+    }));
+    if (ap.sit === "ok") {
       await gravar(admin, userId, "aparelho", aparelhos, agora);
       resumo.qtd_aparelhos = aparelhos.length;
     }
 
-    // 3) Todos os clientes da loja (idem: depende da permissão da chave)
-    const cl = await pegar(chave, "/api/customers");
-    resumo.clientes = situacao(cl);
-    if (resumo.clientes === "ok") {
-      const itens = lista(cl.dados).map((c: any, i: number) => ({
+    // 3) Contrato e parcelas de cada aparelho
+    if (ap.sit === "ok") {
+      const comId = aparelhos.filter((l: any) => l.dados?.id != null);
+      const resps = await emLotes(comId, (l: any) =>
+        pegar(chave, `/api/integration/devices/${encodeURIComponent(String(l.dados.id))}/contract`));
+      const contratos: Linha[] = [];
+      let falhas = 0, sitCt = "ok";
+      resps.forEach((r, j) => {
+        const s = situacao(r);
+        if (s !== "ok") { falhas++; sitCt = s; return; }
+        if (r.dados?.contract) {
+          contratos.push({
+            tipo: "contrato_aparelho", chave: String(comId[j].dados.id),
+            dados: { contract: r.dados.contract, installments: lista(r.dados.installments) },
+          });
+        }
+      });
+      await gravar(admin, userId, "contrato_aparelho", contratos, agora, !falhas);
+      resumo.contratos = comId.length ? sitCt : "sem_aparelhos";
+      resumo.qtd_contratos = contratos.length;
+      if (falhas) resumo.contratos_falharam = falhas;
+    }
+
+    // 4) Todos os clientes da loja
+    const cl = await todasAsPaginas(chave, "/api/integration/customers");
+    resumo.clientes = cl.sit;
+    if (cl.sit === "ok") {
+      const itens = cl.itens.map((c: any, i: number) => ({
         tipo: "cliente", chave: String(c.id ?? (String(c.cpf ?? "").replace(/\D/g, "") || i)), dados: c,
       }));
       await gravar(admin, userId, "cliente", itens, agora);
       resumo.qtd_clientes = itens.length;
     }
 
-    // 4) Situação no OnLocker de cada cliente do site (pelo CPF), com os contratos ativos dele
+    // 5) Situação no OnLocker de cada cliente do site (pelo CPF) e o último contrato dele
     const { data: clientes, error: e1 } = await admin.from("clients").select("cpf").eq("user_id", userId);
     if (e1) throw e1;
     const cpfs = [...new Set((clientes ?? []).map((c: any) => String(c.cpf ?? "").replace(/\D/g, "")).filter((c) => c.length === 11))]
       .slice(0, LIMITE_CPFS);
+
+    const st = await emLotes(cpfs, (cpf) => pegar(chave, `/api/integration/customer-status/${cpf}`));
     const porCpf: Linha[] = [];
-    let falhas = 0;
-    let sitCpf = "ok";
-    for (let i = 0; i < cpfs.length; i += 4) {
-      const lote = cpfs.slice(i, i + 4);
-      const resps = await Promise.all(lote.map((cpf) => pegar(chave, `/api/integration/customer-status/${cpf}`)));
-      resps.forEach((r, j) => {
-        const s = situacao(r);
-        if (s === "ok") porCpf.push({ tipo: "cliente_cpf", chave: lote[j], dados: r.dados });
-        else { falhas++; sitCpf = s; }
-      });
-    }
-    if (!falhas) await gravar(admin, userId, "cliente_cpf", porCpf, agora);
-    else if (porCpf.length) {
-      // Falhou parte: atualiza o que veio e mantém o resto como estava
-      const rows = porCpf.map((l) => ({ user_id: userId, tipo: l.tipo, chave: l.chave, dados: l.dados, atualizado_em: agora }));
-      const { error } = await admin.from("onlocker_dados").upsert(rows, { onConflict: "user_id,tipo,chave" });
-      if (error) throw error;
-    }
+    let falhasCpf = 0, sitCpf = "ok";
+    st.forEach((r, j) => {
+      const s = situacao(r);
+      if (s === "ok") porCpf.push({ tipo: "cliente_cpf", chave: cpfs[j], dados: r.dados });
+      else { falhasCpf++; sitCpf = s; }
+    });
+    // Se falhou parte, atualiza o que veio e mantém o resto como estava
+    await gravar(admin, userId, "cliente_cpf", porCpf, agora, !falhasCpf);
     resumo.cpfs_consultados = porCpf.length;
     resumo.cpfs_com_cadastro = porCpf.filter((l: any) => l.dados?.found).length;
-    if (falhas) resumo.cpfs_falharam = falhas;
+    if (falhasCpf) resumo.cpfs_falharam = falhasCpf;
     resumo.consulta_cpf = cpfs.length ? sitCpf : "sem_cpfs";
+
+    // Último contrato pelo CPF (só dos clientes que existem no OnLocker)
+    const cadastrados = porCpf.filter((l: any) => l.dados?.found).map((l) => l.chave);
+    const ult = await emLotes(cadastrados, (cpf) => pegar(chave, `/api/integration/contracts/latest/${cpf}`));
+    const ultimos: Linha[] = [];
+    let falhasUlt = 0, sitUlt = "ok";
+    ult.forEach((r, j) => {
+      const s = situacao(r);
+      if (s === "ok") ultimos.push({ tipo: "contrato_cpf", chave: cadastrados[j], dados: r.dados });
+      else if (r.status !== 404) { falhasUlt++; sitUlt = s; }
+    });
+    await gravar(admin, userId, "contrato_cpf", ultimos, agora, !falhasUlt);
+    resumo.ultimo_contrato = cadastrados.length ? sitUlt : "sem_clientes";
   } catch (e) {
     erro = (e as Error)?.message ?? String(e);
   }
