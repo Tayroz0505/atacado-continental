@@ -1369,7 +1369,7 @@ function tabelaCustos(lista){
         <td><b>${h(x.nome)}</b>${x.obs ? `<div class="muted" style="font-size:12px">${h(x.obs)}</div>` : ''}</td>
         <td>${h(x.categoria || '—')}</td>
         <td class="num">${editavel(x.valor, 'fixo', x.id)}${x.frequencia === 'anual' ? `<div class="muted" style="font-size:12px">${brl(custoMensal(x))} por mês</div>` : ''}</td>
-        <td>${x.frequencia === 'anual' ? 'Todo ano' : 'Todo mês'}</td>
+        <td style="white-space:nowrap">${x.frequencia === 'anual' ? 'Todo ano' : 'Todo mês'}</td>
         <td>${prox ? fmtData(prox) : '—'}</td>
         <td>${fmtData(x.inicio)}</td>
         <td>${sit}</td>
