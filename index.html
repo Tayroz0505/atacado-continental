@@ -1983,14 +1983,20 @@ function badgeOnl(o){
   if (!o) return '<span class="badge b-estoque">Não está no OnLocker</span>';
   if (o.is_lost_mode) return '<span class="badge b-vermelho">Modo perdido</span>';
   if (o.is_locked) return '<span class="badge b-vermelho">Bloqueado</span>';
-  return o.status === 'online' ? '<span class="badge b-verde">Online</span>' : '<span class="badge b-estoque">Offline</span>';
+  return '<span class="badge b-alugado">Liberado</span>';
+}
+// Aparelho que não se conecta há 3 dias ou mais merece atenção
+const diasSemSinal = o => o?.last_seen ? (Date.now() - new Date(o.last_seen).getTime()) / 864e5 : null;
+function alertaSinal(o){
+  const d = diasSemSinal(o);
+  return d != null && d >= 3 ? `<span class="badge b-aberto">Sem sinal há ${Math.floor(d)} dias</span>` : '';
 }
 // Linha curta (tabelas e cards): situação, carga e quando foi visto
 function tagsOnl(d){
   const o = onlDoAparelho(d);
   if (!o) return '';
   const partes = [o.battery_level != null ? `carga ${num(o.battery_level)}%` : '', o.last_seen ? 'visto ' + haQuanto(o.last_seen) : ''].filter(Boolean);
-  return `<div class="onl-tags">${badgeOnl(o)}<span class="muted">${h(partes.join(' · '))}</span></div>`;
+  return `<div class="onl-tags">${badgeOnl(o)}${alertaSinal(o)}<span class="muted">${h(partes.join(' · '))}</span></div>`;
 }
 // Bloco completo na página do aparelho
 function cardOnlAparelho(d){
@@ -2011,7 +2017,7 @@ function cardOnlAparelho(d){
   return `<div class="card">
     <div class="linha-acao" style="justify-content:space-between;align-items:center">
       <div class="lbl">No OnLocker${o.alias ? ' · ' + h(o.alias) : ''}</div>
-      ${badgeOnl(o)}
+      <div class="onl-tags">${alertaSinal(o)}${badgeOnl(o)}</div>
     </div>
     <div class="info" style="margin-top:14px">
       <div><span>Última conexão</span>${o.last_seen ? `${h(fmtDataHora(o.last_seen))} <span class="muted">(${h(haQuanto(o.last_seen))})</span>` : '—'}</div>
@@ -2047,7 +2053,7 @@ function cardAparelhos(){
     const o = aparelhoNoOnl(d.id);
     const cont = contratoAtivo(d.id);
     const cli = cont ? clienteDe(cont.clientId) : null;
-    const sit = badgeOnl(o);
+    const sit = `<div class="onl-tags">${badgeOnl(o)}${alertaSinal(o)}</div>`;
     const acoes = !o ? `<span class="muted" style="font-size:12px">${onl.lista.length ? 'confira o IMEI ou o nº de série' : 'clique em Atualizar agora'}</span>` : `
       ${o.is_locked
         ? `<button class="btn-s" data-act="onl-desbloquear" data-id="${d.id}" ${dis}>Desbloquear</button>`
