@@ -646,12 +646,20 @@ function normalizar(d){
 }
 
 // ============ Banco de dados (Supabase) ============
+// O Supabase devolve no máximo 1000 linhas por consulta. Por isso lê em blocos até acabar a tabela.
+async function lerTudo(tabela){
+  const bloco = 1000, linhas = [];
+  for (let de = 0; ; de += bloco){
+    const {data, error} = await sb.from(tabela).select('*').order('created_at', {ascending: true}).order('id', {ascending: true}).range(de, de + bloco - 1);
+    if (error) throw error;
+    linhas.push(...data);
+    if (data.length < bloco) return linhas;
+  }
+}
 async function carregarBanco(){
   const d = vazio();
   for (const t of TABELAS){
-    const {data, error} = await sb.from(t).select('*').order('created_at', {ascending: true});
-    if (error) throw error;
-    d[t] = data.map(deLinha);
+    d[t] = (await lerTudo(t)).map(deLinha);
     snap[t] = {};
     for (const r of d[t]) snap[t][r.id] = JSON.stringify(r);
   }
@@ -2101,7 +2109,6 @@ function dadosPreContrato(c){
     phone: String(cli?.telefone || '').replace(/\D/g, ''),
     email: cli?.email || '',
     imei: dev?.imei || '',
-    ...(dev?.serie ? {device_serial: dev.serie} : {}),
     desired_model: dev ? nomeAp(dev) : '',
     first_installment_date: c.primeiroVenc || '',
     installments_count: c.parcelas,
@@ -2631,6 +2638,35 @@ function apagarTudo(){
   ir('painel');
 }
 
+// ============ Sessão: sai sozinho 1 hora depois do login ============
+// Por segurança, a sessão deste navegador acaba 1 hora depois de entrar. O saque automático
+// usa scope 'local', então não derruba a sessão do outro computador.
+const SESSAO_MS = 60 * 60 * 1000;
+const CHAVE_LOGIN = 'ac-login-em';
+let fimSessao = 0, vigiaSessao = null, saindo = false;
+function marcarLogin(){
+  try { localStorage.setItem(CHAVE_LOGIN, String(Date.now())); } catch (_) {}
+}
+function agendarSaidaAutomatica(){
+  let inicio = 0;
+  try { inicio = Number(localStorage.getItem(CHAVE_LOGIN)) || 0; } catch (_) {}
+  if (!inicio){ marcarLogin(); inicio = Date.now(); }
+  fimSessao = inicio + SESSAO_MS;
+  if (Date.now() >= fimSessao){ sairAutomatico(); return; }
+  clearInterval(vigiaSessao);
+  // Confere a cada 30 segundos. Assim funciona mesmo se o computador ficar suspenso por um tempo.
+  vigiaSessao = setInterval(() => { if (Date.now() >= fimSessao) sairAutomatico(); }, 30 * 1000);
+}
+async function sairAutomatico(){
+  if (saindo) return;
+  saindo = true;
+  clearInterval(vigiaSessao);
+  try { await fila; } catch (_) {}   // termina os salvamentos que ainda estão em andamento
+  try { localStorage.removeItem(CHAVE_LOGIN); } catch (_) {}
+  if (sb) await sb.auth.signOut({scope: 'local'});
+  location.reload();
+}
+
 // ============ Login e início ============
 function telaLogin(msg = ''){
   document.getElementById('nav').innerHTML = '';
@@ -2655,6 +2691,7 @@ function telaSemConfig(msg){
   </div>`;
 }
 async function entrar(){
+  agendarSaidaAutomatica();
   document.getElementById('main').innerHTML = '<div class="vazio">Carregando seus dados…</div>';
   try {
     db = await carregarBanco();
@@ -2674,6 +2711,7 @@ async function entrar(){
   }
 }
 async function sair(){
+  try { localStorage.removeItem(CHAVE_LOGIN); } catch (_) {}
   if (sb) await sb.auth.signOut();
   location.reload();
 }
@@ -2823,6 +2861,7 @@ document.addEventListener('submit', async ev => {
       document.getElementById('login-erro').textContent = 'E-mail ou senha incorretos.';
       return;
     }
+    marcarLogin();
     await entrar();
   } else if (ev.target.id === 'cfg-form'){
     ev.preventDefault();

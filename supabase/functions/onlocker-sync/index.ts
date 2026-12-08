@@ -1,9 +1,9 @@
 // Sincronização diária: puxa os dados do OnLocker e guarda no Supabase
 // (tabelas onlocker_dados e onlocker_sincronizacoes).
 //
-// Quem pode chamar:
+// Quem pode chamar (só a dona da loja, id em DONA_ID; qualquer outra conta recebe 403):
 //  - o agendamento diário do banco (pg_cron), com o cabeçalho x-cron-token;
-//  - o site, com o login do usuário (botão "Sincronizar agora").
+//  - o site, com o login da dona (botão "Sincronizar agora").
 //
 // A chave do OnLocker fica no segredo ONLOCKER_API_KEY e nunca vai para o navegador.
 // Esta função só LÊ do OnLocker. Não bloqueia, não desbloqueia e não cria nada lá.
@@ -18,6 +18,8 @@ const BASE = "https://mdm.onlocker.com.br";
 const LIMITE_CPFS = 500;
 const POR_PAGINA = 200;
 const MAX_PAGINAS = 25;
+// Id do usuário dona da loja (Supabase > Authentication > Users). Não é senha: sozinho não dá acesso.
+const DONA_ID = "1bc554d6-064d-4516-b2d0-1a64e32d6cd6";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -251,7 +253,7 @@ Deno.serve(async (req: Request) => {
     return json({ erro: (e as Error).message }, 500);
   }
 
-  // Quem está chamando?
+  // Quem está chamando? Só a dona da loja.
   let usuarios: string[] = [];
   let origem = "manual";
   const tokenCron = req.headers.get("x-cron-token");
@@ -259,14 +261,13 @@ Deno.serve(async (req: Request) => {
     const { data: valido } = await admin.rpc("onlocker_cron_ok", { t: tokenCron });
     if (valido !== true) return json({ erro: "Não autorizado." }, 401);
     origem = "agendada";
-    const { data, error } = await admin.auth.admin.listUsers({ page: 1, perPage: 100 });
-    if (error) return json({ erro: error.message }, 500);
-    usuarios = data.users.map((u) => u.id);
+    usuarios = [DONA_ID];
   } else {
     const jwt = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
     if (!jwt) return json({ erro: "Faça login para sincronizar." }, 401);
     const { data, error } = await admin.auth.getUser(jwt);
     if (error || !data?.user) return json({ erro: "Login inválido ou expirado. Entre de novo." }, 401);
+    if (data.user.id !== DONA_ID) return json({ erro: "Esta conta não tem acesso aos dados da loja." }, 403);
     usuarios = [data.user.id];
   }
 

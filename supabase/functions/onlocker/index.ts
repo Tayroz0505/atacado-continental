@@ -1,7 +1,12 @@
 // Ponte entre o site (index.html) e a API do OnLocker.
 // A chave fica no segredo ONLOCKER_API_KEY do Supabase e nunca vai para o navegador.
-// Só funciona com login válido (verify_jwt = true).
+// Só a dona da loja pode usar esta função: o login precisa ser o dela (DONA_ID). Outra conta recebe 403.
 // Desde 07/12/2026 o OnLocker liberou consultas e comandos em /api/integration/* para a X-API-Key.
+
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+// Id do usuário dona da loja (Supabase > Authentication > Users). Não é senha: sozinho não dá acesso.
+const DONA_ID = "1bc554d6-064d-4516-b2d0-1a64e32d6cd6";
 
 const BASE = "https://mdm.onlocker.com.br";
 
@@ -36,6 +41,33 @@ function pagina(v: unknown, padrao: number, max: number): number {
   return Number.isFinite(n) && n >= 1 ? Math.min(n, max) : padrao;
 }
 
+function chaveServico(): string {
+  const legado = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (legado) return legado;
+  try {
+    const novas = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") ?? "{}");
+    const primeira = Object.values(novas)[0];
+    if (typeof primeira === "string") return primeira;
+  } catch { /* sem chaves novas */ }
+  throw new Error("Chave de serviço do Supabase não encontrada.");
+}
+
+// Confere se quem chamou é a dona da loja. Devolve a resposta de erro, ou null se pode seguir.
+async function exigirDona(req: Request): Promise<Response | null> {
+  const jwt = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
+  if (!jwt) return json({ erro: "Faça login para usar o OnLocker." }, 401);
+  let admin: ReturnType<typeof createClient>;
+  try {
+    admin = createClient(Deno.env.get("SUPABASE_URL")!, chaveServico(), { auth: { persistSession: false } });
+  } catch (e) {
+    return json({ erro: (e as Error).message }, 500);
+  }
+  const { data, error } = await admin.auth.getUser(jwt);
+  if (error || !data?.user) return json({ erro: "Login inválido ou expirado. Entre de novo." }, 401);
+  if (data.user.id !== DONA_ID) return json({ erro: "Esta conta não tem acesso ao OnLocker." }, 403);
+  return null;
+}
+
 async function chamar(
   chave: string,
   method: string,
@@ -64,6 +96,9 @@ async function chamar(
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json({ erro: "Use POST." }, 405);
+
+  const negado = await exigirDona(req);
+  if (negado) return negado;
 
   const chave = Deno.env.get("ONLOCKER_API_KEY");
   if (!chave) {
