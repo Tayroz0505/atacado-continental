@@ -205,3 +205,33 @@ create index if not exists costs_user_idx on public.costs(user_id);
 alter table public.costs enable row level security;
 create policy "dono acessa custos" on public.costs for all to authenticated
   using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+
+-- ============================================================
+-- Lista de espera do site de iPhones (aba "Cadastrados" do painel)
+-- O site público só consegue INSERIR; só a dona da conta lê, muda e apaga.
+-- ============================================================
+create table if not exists public.lista_espera (
+  id uuid primary key default gen_random_uuid(),
+  nome text not null check (char_length(btrim(nome)) between 2 and 120),
+  telefone text not null check (telefone ~ '^[0-9]{10,13}$'),
+  cpf text not null default '' check (cpf ~ '^([0-9]{11})?$'),
+  email text not null default '' check (char_length(email) <= 160),
+  cidade text not null default '' check (char_length(cidade) <= 80),
+  modelo text not null check (char_length(modelo) between 2 and 60),
+  capacidade text not null default '' check (char_length(capacidade) <= 10),
+  cor text not null default '' check (char_length(cor) <= 40),
+  prazo_meses int check (prazo_meses in (12, 24, 36, 48)),
+  mensalidade numeric(10,2) check (mensalidade >= 0 and mensalidade < 100000),
+  obs text not null default '' check (char_length(obs) <= 500),
+  origem text not null default 'site' check (char_length(origem) <= 40),
+  status text not null default 'novo' check (status in ('novo','contatado','fechou','desistiu')),
+  criado_em timestamptz not null default now()
+);
+create index if not exists lista_espera_criado_em_idx on public.lista_espera (criado_em desc);
+alter table public.lista_espera enable row level security;
+create policy "visitante entra na lista" on public.lista_espera for insert to anon, authenticated with check (status = 'novo');
+create policy "dona le a lista" on public.lista_espera for select to authenticated using ((select auth.uid()) = '1bc554d6-064d-4516-b2d0-1a64e32d6cd6');
+create policy "dona atualiza a lista" on public.lista_espera for update to authenticated using ((select auth.uid()) = '1bc554d6-064d-4516-b2d0-1a64e32d6cd6');
+create policy "dona apaga da lista" on public.lista_espera for delete to authenticated using ((select auth.uid()) = '1bc554d6-064d-4516-b2d0-1a64e32d6cd6');
+grant insert on public.lista_espera to anon;
+grant select, insert, update, delete on public.lista_espera to authenticated;

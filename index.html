@@ -45,7 +45,7 @@ body::before{content:"";position:fixed;inset:-20%;z-index:-1;pointer-events:none
 .brand img:hover{transform:rotate(-3deg) scale(1.05)}
 .nav{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;flex:1;min-width:0}
 .nav::-webkit-scrollbar{display:none}
-.nav a{display:flex;align-items:center;gap:8px;padding:9px 14px;border-radius:999px;color:var(--mut);text-decoration:none;font-weight:700;white-space:nowrap;cursor:pointer;transition:background .3s var(--ease),color .3s,box-shadow .3s}
+.nav a{display:flex;align-items:center;gap:8px;padding:9px 11px;border-radius:999px;color:var(--mut);text-decoration:none;font-weight:700;white-space:nowrap;cursor:pointer;transition:background .3s var(--ease),color .3s,box-shadow .3s}
 .nav a:hover{color:var(--txt);background:#161616}
 .nav a.on{background:var(--gold-g);color:#0a0a0a;box-shadow:0 10px 24px -12px rgba(201,162,39,.9)}
 .nav .ic{width:17px;height:17px;flex-shrink:0}
@@ -328,6 +328,23 @@ tr.sel td{background:rgba(201,162,39,.12)}
 .fin-ct.on .seta{transform:rotate(180deg);color:var(--gold2)}
 .fin-parc{margin:8px 0 2px;padding:12px;border:1px dashed #2a2a2a;border-radius:16px}
 .btn-zap{background:rgba(37,211,102,.12);border-color:rgba(37,211,102,.45);color:#5ee08f}
+.btn-a{display:inline-flex;align-items:center;text-decoration:none;font-weight:700;color:var(--txt);background:#171717;border:1px solid #2c2c2c;padding:10px 16px;border-radius:999px;white-space:nowrap;transition:border-color .25s,color .25s}
+.btn-a:hover{border-color:var(--gold);color:var(--gold2)}
+.btn-a.btn-s{padding:6px 12px;font-size:12px}
+.btn-a.btn-zap{background:rgba(37,211,102,.12);border-color:rgba(37,211,102,.45);color:#5ee08f}
+@media (max-width:640px){
+  .tab-cad thead{display:none}
+  .tab-cad,.tab-cad tbody,.tab-cad tr{display:block;width:100%}
+  .tab-cad tr{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;padding:16px;border-bottom:1px solid #1d1d1d}
+  .tab-cad td{display:block;padding:0;border:0;text-align:left}
+  .tab-cad td[data-l]::before{content:attr(data-l);display:block;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);font-weight:800;margin-bottom:2px}
+  .tab-cad .c-nome{grid-column:1/-1;order:-2;font-size:16px}
+  .tab-cad .c-data{grid-column:1/-1;order:-1;margin-top:-8px}
+  .tab-cad .c-acoes{grid-column:1/-1}
+  .tab-cad .c-acoes .linha-acao{justify-content:flex-start!important;flex-wrap:wrap!important}
+  .tab-cad .cad-status{width:100%}
+}
+.cad-status{padding:7px 10px;border:1px solid #2a2a2a;border-radius:10px;background:#0b0b0b;color:var(--txt);font-size:13px;font-weight:700}
 .btn-zap:hover{border-color:#25d366;color:#8ff0b3}
 .wa.off{font-size:12px;color:var(--dim);cursor:not-allowed}
 /* ===== Cobrança pelo WhatsApp ===== */
@@ -352,7 +369,8 @@ tr.sel td{background:rgba(201,162,39,.12)}
 }
 /* Menu com 9 abas: aperta o espaço para caber sem cortar */
 @media (max-width:1480px){.nav a{padding:9px 10px;gap:6px}}
-@media (max-width:1380px) and (min-width:641px){.nav .ic{display:none}}
+@media (max-width:1320px) and (min-width:641px){.nav a{padding:9px 8px;font-size:13px}}
+@media (max-width:1640px) and (min-width:641px){.nav .ic{display:none}}
 @media (max-width:1040px){
   .hero,.sim-grid{grid-template-columns:1fr}
   .grid-painel{grid-template-columns:minmax(0,1fr)}
@@ -413,7 +431,7 @@ const ROTULO_STATUS = {estoque: 'Em estoque', alugado: 'Alugado', manutencao: 'E
 const BADGE_STATUS = {estoque: 'b-estoque', alugado: 'b-alugado', manutencao: 'b-manut', vendido: 'b-vendido'};
 const CONDICOES = ['', 'Novo (lacrado)', 'Seminovo - excelente', 'Seminovo - bom', 'Com marcas de uso', 'Vitrine'];
 const MODELOS = ['iPhone 11', 'iPhone 11 Pro', 'iPhone 11 Pro Max', 'iPhone 12', 'iPhone 12 mini', 'iPhone 12 Pro', 'iPhone 12 Pro Max', 'iPhone 13', 'iPhone 13 mini', 'iPhone 13 Pro', 'iPhone 13 Pro Max', 'iPhone 14', 'iPhone 14 Plus', 'iPhone 14 Pro', 'iPhone 14 Pro Max', 'iPhone 15', 'iPhone 15 Plus', 'iPhone 15 Pro', 'iPhone 15 Pro Max', 'iPhone 16', 'iPhone 16 Plus', 'iPhone 16 Pro', 'iPhone 16 Pro Max', 'iPhone 16e', 'iPhone 17', 'iPhone 17 Pro', 'iPhone 17 Pro Max', 'iPhone Air'];
-const VIEWS = [['inicio', 'Simulador'], ['painel', 'Painel'], ['estoque', 'Estoque'], ['aparelhos', 'Aparelhos'], ['clientes', 'Clientes'], ['contratos', 'Contratos'], ['financeiro', 'Financeiro'], ['custos', 'Custos'], ['onlocker', 'OnLocker'], ['config', 'Configurações']];
+const VIEWS = [['inicio', 'Simulador'], ['painel', 'Painel'], ['estoque', 'Estoque'], ['aparelhos', 'Aparelhos'], ['clientes', 'Clientes'], ['cadastrados', 'Cadastrados'], ['contratos', 'Contratos'], ['financeiro', 'Financeiro'], ['custos', 'Custos'], ['onlocker', 'OnLocker'], ['config', 'Configurações']];
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 const ICO = {
   inicio: '<path d="M4 11.5 12 4l8 7.5"/><path d="M6 10v9.5h12V10"/><path d="M10 19.5v-5h4v5"/>',
@@ -421,6 +439,7 @@ const ICO = {
   estoque: '<path d="M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5z"/><path d="M3.5 7.5 12 12l8.5-4.5M12 12v9"/>',
   aparelhos: '<rect x="7" y="2.5" width="10" height="19" rx="2.6"/><path d="M11 18.2h2"/>',
   clientes: '<circle cx="12" cy="8" r="4"/><path d="M4.5 21c1.5-4 4.3-6 7.5-6s6 2 7.5 6"/>',
+  cadastrados: '<circle cx="10" cy="8" r="4"/><path d="M3 21c1.3-3.8 3.9-6 7-6 1.6 0 3 .5 4.2 1.4"/><path d="M18 14v6M15 17h6"/>',
   contratos: '<path d="M7 3h7.5L19 7.5V21H7z"/><path d="M14.5 3v4.5H19M10 12.5h6M10 16.5h6"/>',
   financeiro: '<circle cx="12" cy="12" r="9"/><path d="M15 9.2c-.5-1-1.6-1.5-3-1.5-1.7 0-3 .8-3 2s1.2 1.7 3 2 3 .8 3 2-1.3 2-3 2c-1.5 0-2.6-.6-3-1.6"/><path d="M12 6.2v1.6M12 16.2v1.6"/>',
   onlocker: '<path d="M12 3l7.5 3v5.2c0 4.6-3.1 8.2-7.5 9.8-4.4-1.6-7.5-5.2-7.5-9.8V6z"/><path d="M9.5 12l1.8 1.8 3.3-3.6"/>',
@@ -1316,6 +1335,107 @@ function vClientes(){
   ${lista.length ? `<div class="tabela-wrap"><table>
     <thead><tr><th>Nome</th><th>Telefone</th><th>Cidade</th><th class="num">Contratos ativos</th><th class="num">Mensalidades</th><th class="num">Em atraso</th></tr></thead>
     <tbody>${linhas}</tbody></table></div>` : '<div class="vazio">Nenhum cliente cadastrado ainda.</div>'}`;
+}
+
+// ============ Cadastrados (lista de espera do site de iPhones) ============
+// Quem se cadastra no site público cai na tabela lista_espera. Só a dona da conta lê.
+const SITE_IPHONES = 'https://tayroz0505.github.io/iphones/';
+const cad = {lista: [], erro: '', filtro: 'todos', rodando: false};
+const CAD_STATUS = {novo: 'Novo', contatado: 'Já chamei', fechou: 'Fechou', desistiu: 'Desistiu'};
+const CAD_BADGE = {novo: 'b-aberto', contatado: 'b-estoque', fechou: 'b-verde', desistiu: 'b-vermelho'};
+const cadNovos = () => cad.lista.filter(x => x.status === 'novo').length;
+const fmtCpf = v => { const d = soNumeros(v); return d.length === 11 ? d.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4') : (d || '—'); };
+const fmtTel = v => { const d = soNumeros(v); return d.length === 11 ? d.replace(/(\d{2})(\d{5})(\d{4})/, '($1) $2-$3') : d.length === 10 ? d.replace(/(\d{2})(\d{4})(\d{4})/, '($1) $2-$3') : (d || '—'); };
+const cadDe = id => cad.lista.find(x => x.id === id);
+const clienteDoCpf = cpf => soNumeros(cpf).length === 11 ? db.clients.find(c => soNumeros(c.cpf) === soNumeros(cpf)) : null;
+async function carregarCadastrados(){
+  if (!sb) return;
+  const {data, error} = await sb.from('lista_espera').select('*').order('criado_em', {ascending: false}).limit(1000);
+  if (error){ cad.erro = error.message; return; }
+  cad.erro = ''; cad.lista = data || [];
+}
+async function atualizarCadastrados(){
+  cad.rodando = true; render();
+  try { await carregarCadastrados(); } catch (e){ cad.erro = e?.message || String(e); }
+  cad.rodando = false; render();
+}
+function zapCadastrado(x){
+  const tel = soNumeros(x.telefone);
+  const msg = `Olá, ${String(x.nome || '').split(' ')[0]}! Aqui é da Atacado Continental. Recebemos seu cadastro na lista de espera do ${x.modelo}${x.capacidade ? ' ' + x.capacidade : ''}. Podemos conversar sobre a sua assinatura?`;
+  return `https://wa.me/55${tel}?text=${encodeURIComponent(msg)}`;
+}
+function vCadastrados(){
+  const f = CAD_STATUS[cad.filtro] ? cad.filtro : 'todos';
+  const lista = cad.lista.filter(x => f === 'todos' || x.status === f);
+  const conta = k => cad.lista.filter(x => x.status === k).length;
+  const filtros = [['todos', 'Todos', cad.lista.length], ...Object.entries(CAD_STATUS).map(([k, l]) => [k, l, conta(k)])];
+  const linhas = lista.map(x => {
+    const cli = clienteDoCpf(x.cpf);
+    return `<tr>
+      <td class="muted c-data" style="font-size:12px;white-space:nowrap">${h(fmtDataHora(x.criado_em))}</td>
+      <td class="c-nome"><b>${h(x.nome)}</b>${x.origem && x.origem !== 'site' ? `<div class="muted" style="font-size:12px">veio do ${h(x.origem)}</div>` : ''}</td>
+      <td data-l="WhatsApp" style="white-space:nowrap">${h(fmtTel(x.telefone))}</td>
+      <td data-l="CPF" style="white-space:nowrap">${h(fmtCpf(x.cpf))}</td>
+      <td data-l="iPhone de interesse"><b>${h(x.modelo)}</b><div class="muted" style="font-size:12px">${h([x.capacidade, x.cor].filter(Boolean).join(' · '))}</div></td>
+      <td class="num" data-l="Mensalidade" style="white-space:nowrap">${x.mensalidade != null ? brl(num(x.mensalidade)) : '—'}<div class="muted" style="font-size:12px">${x.prazo_meses ? x.prazo_meses + ' meses' : ''}</div></td>
+      <td data-l="Situação"><select class="cad-status" data-id="${h(x.id)}" aria-label="Situação de ${h(x.nome)}">${Object.entries(CAD_STATUS).map(([k, l]) => `<option value="${k}" ${x.status === k ? 'selected' : ''}>${l}</option>`).join('')}</select></td>
+      <td class="num c-acoes"><div class="linha-acao" style="justify-content:flex-end;flex-wrap:nowrap">
+        <a class="btn-a btn-s btn-zap" href="${zapCadastrado(x)}" target="_blank" rel="noopener">WhatsApp</a>
+        ${cli ? `<button class="btn-s" data-act="ir-cliente" data-id="${h(cli.id)}">Ver cliente</button>` : `<button class="btn-s" data-act="cad-cliente" data-id="${h(x.id)}">Virar cliente</button>`}
+        <button class="btn-s btn-d" data-act="cad-apagar" data-id="${h(x.id)}">Apagar</button>
+      </div></td>
+    </tr>`;
+  }).join('');
+  return `
+  <div class="bar">
+    <div><h1>Cadastrados</h1><div class="sub">Quem entrou na lista de espera pelo site de iPhones</div></div>
+    <div class="linha-acao">
+      <a class="btn-a" href="${SITE_IPHONES}" target="_blank" rel="noopener">Abrir o site</a>
+      <button class="btn-p" data-act="cad-atualizar" ${cad.rodando ? 'disabled' : ''}>${cad.rodando ? 'Atualizando…' : 'Atualizar'}</button>
+    </div>
+  </div>
+  ${cad.erro ? avisoVermelho(`<b>Não consegui ler os cadastrados:</b> ${h(cad.erro)}`) : ''}
+  <div class="kpis">
+    ${kpi('Cadastrados', cad.lista.length, 'no total')}
+    ${kpi('Novos', conta('novo'), 'ainda não chamei', conta('novo') ? 'warn' : '')}
+    ${kpi('Já chamei', conta('contatado'), 'em conversa')}
+    ${kpi('Fecharam', conta('fechou'), 'viraram assinatura', 'ok')}
+  </div>
+  <div class="fin-filtros"><div class="linha-acao">${filtros.map(([k, l, n]) => `<button class="${f === k ? 'btn-p' : ''}" data-act="cad-filtro" data-v="${k}">${l}<span class="n">${n}</span></button>`).join('')}</div></div>
+  ${lista.length ? `<div class="tabela-wrap"><table class="tab-cad">
+    <thead><tr><th>Quando</th><th>Nome</th><th>WhatsApp</th><th>CPF</th><th>iPhone de interesse</th><th class="num">Mensalidade</th><th>Situação</th><th class="num">Ações</th></tr></thead>
+    <tbody>${linhas}</tbody></table></div>`
+    : `<div class="vazio">${cad.lista.length ? 'Ninguém nessa situação.' : 'Ninguém se cadastrou ainda. Coloque o link do site na sua bio: ' + h(SITE_IPHONES)}</div>`}`;
+}
+async function mudarStatusCad(id, status){
+  const x = cadDe(id);
+  if (!x || !CAD_STATUS[status]) return;
+  const antes = x.status;
+  x.status = status; render();
+  const {error} = await sb.from('lista_espera').update({status}).eq('id', id);
+  if (error){ x.status = antes; render(); return toast('Não deu certo: ' + error.message); }
+  toast(`${x.nome}: ${CAD_STATUS[status]}.`);
+}
+function cadParaCliente(id){
+  const x = cadDe(id);
+  if (!x) return;
+  if (clienteDoCpf(x.cpf)) return toast('Já existe um cliente com esse CPF.');
+  const cli = {id: uid(), nome: x.nome, cpf: fmtCpf(x.cpf), telefone: fmtTel(x.telefone), email: '', cidade: '', endereco: '',
+    obs: `Veio da lista de espera do site em ${fmtData(String(x.criado_em).slice(0, 10))}: ${[x.modelo, x.capacidade, x.cor].filter(Boolean).join(' ')}${x.prazo_meses ? `, plano de ${x.prazo_meses} meses` : ''}${x.mensalidade != null ? ` a ${brl(num(x.mensalidade))}/mês` : ''}.`};
+  db.clients.push(cli);
+  salvar();
+  toast(`${x.nome} agora está em Clientes.`);
+  render();
+}
+async function apagarCad(id){
+  const x = cadDe(id);
+  if (!x) return;
+  if (!confirm(`Apagar o cadastro de ${x.nome}? Isso não tem volta.`)) return;
+  const {error} = await sb.from('lista_espera').delete().eq('id', id);
+  if (error) return toast('Não deu certo: ' + error.message);
+  cad.lista = cad.lista.filter(y => y.id !== id);
+  toast('Cadastro apagado.');
+  render();
 }
 
 function vCliente(){
@@ -2224,7 +2344,7 @@ function vConfig(){
   </div>`;
 }
 
-const VISTAS = {inicio: vInicio, painel: vPainel, estoque: vEstoque, aparelhos: vAparelhos, aparelho: vAparelho, clientes: vClientes, cliente: vCliente, contratos: vContratos, financeiro: vFinanceiro, custos: vCustos, onlocker: vOnlocker, config: vConfig};
+const VISTAS = {inicio: vInicio, painel: vPainel, estoque: vEstoque, aparelhos: vAparelhos, aparelho: vAparelho, clientes: vClientes, cliente: vCliente, cadastrados: vCadastrados, contratos: vContratos, financeiro: vFinanceiro, custos: vCustos, onlocker: vOnlocker, config: vConfig};
 
 function renderQuieto(){
   const a = document.activeElement;
@@ -2239,7 +2359,7 @@ function render(){
   const grupo = {aparelho: 'aparelhos', cliente: 'clientes'}[ui.view] || ui.view;
   const atr = db.payments.filter(atrasada).length;
   document.getElementById('nav').innerHTML = VIEWS.map(([k, l]) =>
-    `<a class="${grupo === k ? 'on' : ''}" data-act="nav" data-v="${k}">${icone(k)}<span>${l}</span>${k === 'financeiro' && atr ? `<span class="n">${atr}</span>` : ''}</a>`
+    `<a class="${grupo === k ? 'on' : ''}" data-act="nav" data-v="${k}">${icone(k)}<span>${l}</span>${k === 'financeiro' && atr ? `<span class="n">${atr}</span>` : ''}${k === 'cadastrados' && cadNovos() ? `<span class="n">${cadNovos()}</span>` : ''}</a>`
   ).join('');
   document.getElementById('main').innerHTML = `<div class="view">${(VISTAS[ui.view] || vInicio)()}</div>`;
   document.querySelectorAll('#main .chart').forEach(c => { c.scrollLeft = c.scrollWidth; });   // gráfico começa nos meses mais recentes
@@ -2754,6 +2874,7 @@ async function entrar(){
   try {
     db = await carregarBanco();
     try { await carregarSyncOnl(); } catch (_) {}   // se falhar, o resto do site funciona igual
+    try { await carregarCadastrados(); } catch (_) {}
     ui.view = 'inicio';
     status('Tudo salvo', 'ok');
     render();
@@ -2787,6 +2908,10 @@ const ACOES = {
   nav: ds => ir(ds.v),
   'ir-aparelho': ds => ir('aparelho', ds.id),
   'ir-cliente': ds => ir('cliente', ds.id),
+  'cad-atualizar': () => atualizarCadastrados(),
+  'cad-filtro': ds => { cad.filtro = ds.v; render(); },
+  'cad-cliente': ds => cadParaCliente(ds.id),
+  'cad-apagar': ds => apagarCad(ds.id),
   'novo-aparelho': () => formAparelho(),
   'editar-aparelho': ds => formAparelho(ds.id),
   'excluir-aparelho': ds => excluirAparelho(ds.id),
@@ -2895,6 +3020,7 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', e => {
   const t = e.target;
+  if (t.classList.contains('cad-status')) return mudarStatusCad(t.dataset.id, t.value);
   if (t.id === 'onl-cliente'){
     const c = clienteDe(t.value);
     onl.cliente = t.value;
