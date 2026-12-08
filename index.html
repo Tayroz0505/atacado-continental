@@ -78,7 +78,7 @@ h2{font-size:17px;margin:26px 0 12px;font-weight:700;letter-spacing:-.01em}
 .aviso{background:var(--gold-soft);border:1px solid rgba(201,162,39,.3);color:var(--gold2);padding:12px 14px;border-radius:16px;font-size:13px;margin-bottom:14px}
 .info{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px 18px}
 .info span{display:block;color:var(--mut);font-size:12px;margin-bottom:3px}
-.grid-painel{display:grid;grid-template-columns:1fr 1.5fr;gap:14px;margin-bottom:6px}
+.grid-painel{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:14px;margin-bottom:6px}
 
 /* ===== Botões e campos ===== */
 button{font:inherit;font-weight:700;color:var(--txt);background:#171717;border:1px solid #2c2c2c;padding:10px 16px;border-radius:999px;cursor:pointer;transition:transform .15s,background .25s,border-color .25s,color .25s,box-shadow .25s,filter .25s}
@@ -354,7 +354,8 @@ tr.sel td{background:rgba(201,162,39,.12)}
 @media (max-width:1480px){.nav a{padding:9px 10px;gap:6px}}
 @media (max-width:1380px) and (min-width:641px){.nav .ic{display:none}}
 @media (max-width:1040px){
-  .hero,.sim-grid,.grid-painel{grid-template-columns:1fr}
+  .hero,.sim-grid{grid-template-columns:1fr}
+  .grid-painel{grid-template-columns:minmax(0,1fr)}
   .planos{grid-template-columns:repeat(2,1fr)}
   .hero-txt h1{font-size:40px}
   .sim-grid{margin-bottom:14px}
@@ -373,7 +374,8 @@ tr.sel td{background:rgba(201,162,39,.12)}
   .simbar .linha-acao{width:100%}
   .simbar .linha-acao button{flex:1}
   .sb-txt{white-space:normal}
-  .chart{gap:8px}
+  .chart{gap:8px;overflow-x:auto;padding-bottom:6px}
+  .chart .col{flex:0 0 66px}
 }
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition:none!important}
@@ -387,7 +389,7 @@ tr.sel td{background:rgba(201,162,39,.12)}
   <nav class="nav" id="nav"></nav>
   <div class="top-right">
     <div id="status"></div>
-    <button class="btn-sm" data-act="sair">Sair</button>
+    <button class="btn-sm" id="btn-sair" data-act="sair" hidden>Sair</button>
   </div>
 </header>
 <main id="main"></main>
@@ -2240,6 +2242,7 @@ function render(){
     `<a class="${grupo === k ? 'on' : ''}" data-act="nav" data-v="${k}">${icone(k)}<span>${l}</span>${k === 'financeiro' && atr ? `<span class="n">${atr}</span>` : ''}</a>`
   ).join('');
   document.getElementById('main').innerHTML = `<div class="view">${(VISTAS[ui.view] || vInicio)()}</div>`;
+  document.querySelectorAll('#main .chart').forEach(c => { c.scrollLeft = c.scrollWidth; });   // gráfico começa nos meses mais recentes
   if (ui.view === 'inicio') simAtualizar();
   animarContagens();
 }
@@ -2708,6 +2711,7 @@ async function sairAutomatico(){
 // ============ Login e início ============
 function telaLogin(msg = ''){
   document.getElementById('nav').innerHTML = '';
+  document.getElementById('btn-sair').hidden = true;   // sem login não há o que sair
   status('');
   // Partículas douradas que sobem no fundo (posição, velocidade e atraso fixos)
   const particulas = [[8,9,-2],[18,12,-6],[27,8,-4],[38,11,-1],[52,9,-7],[63,13,-3],[74,8,-5],[84,10,-8],[93,12,-2],[46,7,-9]]
@@ -2736,6 +2740,7 @@ function telaLogin(msg = ''){
 }
 function telaSemConfig(msg){
   document.getElementById('nav').innerHTML = '';
+  document.getElementById('btn-sair').hidden = true;
   document.getElementById('main').innerHTML = `<div class="card" style="max-width:640px;margin:40px auto">
     <h2>Falta configurar o Supabase</h2>
     <p>${h(msg)}</p>
@@ -2744,6 +2749,7 @@ function telaSemConfig(msg){
 }
 async function entrar(){
   agendarSaidaAutomatica();
+  document.getElementById('btn-sair').hidden = false;
   document.getElementById('main').innerHTML = '<div class="vazio">Carregando seus dados…</div>';
   try {
     db = await carregarBanco();
