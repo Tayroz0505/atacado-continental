@@ -274,6 +274,7 @@ tr.sel td{background:rgba(201,162,39,.12)}
 /* ===== OnLocker ===== */
 .grid-onl{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-bottom:14px}
 .ids{font-size:12px;white-space:nowrap}
+@media (min-width:641px){.tab-ap th,.tab-ap td{padding-left:10px;padding-right:10px}.tab-ap .ap-acoes{flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:6px}.tab-ap .prog{min-width:44px}}
 .onl-lista{display:grid;gap:10px;margin-top:14px}
 .onl-item{border:1px solid #232323;border-radius:16px;background:#0c0c0c;transition:border-color .25s}
 .onl-item:hover,.onl-item[open]{border-color:#3a3320}
@@ -939,7 +940,7 @@ function tabelaAparelhos(lista){
         <td class="num" data-l="Lucro até hoje" style="color:${f.lucro >= 0 ? 'var(--green2)' : 'var(--red2)'}"><b>${brl(f.lucro)}</b></td>
         <td class="num" data-l="Lucro previsto">${teveAluguel ? `<b style="color:${f.previsao >= 0 ? 'var(--green2)' : 'var(--red2)'}">${brl(f.previsao)}</b>` : '<span class="muted" style="font-size:12px">alugue para ver</span>'}</td>
         <td data-l="Custo já recuperado"><div style="display:flex;align-items:center;gap:10px"><div class="prog ${f.lucro < 0 ? 'neg' : ''}" style="flex:1"><div style="width:${w}%"></div></div><span>${pct(f.pctCusto)}</span></div></td>
-        <td class="num c-acoes"><div class="linha-acao" style="justify-content:flex-end;flex-wrap:nowrap">${podeAlugar ? `<button class="btn-s btn-v" data-act="novo-contrato" data-aparelho="${d.id}">Alugar</button>` : ''}<button class="btn-s" data-act="editar-aparelho" data-id="${d.id}">Editar</button></div></td>
+        <td class="num c-acoes"><div class="linha-acao ap-acoes">${podeAlugar ? `<button class="btn-s btn-v" data-act="novo-contrato" data-aparelho="${d.id}">Alugar</button>` : ''}<button class="btn-s" data-act="editar-aparelho" data-id="${d.id}">Editar</button></div></td>
       </tr>`;
     }).join('')}</tbody></table></div>
     <div class="muted" style="font-size:12px;margin-top:6px">Clique no custo ou no aluguel para editar. Lucro previsto = tudo o que o contrato vai render, menos imposto e custo.</div>`;
