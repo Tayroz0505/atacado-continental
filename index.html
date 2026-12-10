@@ -273,6 +273,7 @@ tr.sel td{background:rgba(201,162,39,.12)}
 
 /* ===== OnLocker ===== */
 .grid-onl{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-bottom:14px}
+.ids{font-size:12px;white-space:nowrap}
 .onl-lista{display:grid;gap:10px;margin-top:14px}
 .onl-item{border:1px solid #232323;border-radius:16px;background:#0c0c0c;transition:border-color .25s}
 .onl-item:hover,.onl-item[open]{border-color:#3a3320}
@@ -441,8 +442,8 @@ const DEFAULTS = {nomeLoja: 'Atacado Continental', pix: '', impostoPct: 0.75, mu
 const PRAZOS = [12, 24, 36, 48];
 const FORMAS = ['Pix', 'Dinheiro', 'Cartão', 'Boleto', 'Transferência', 'Outra'];
 const CAPS = ['', '64 GB', '128 GB', '256 GB', '512 GB', '1 TB'];
-const ROTULO_STATUS = {estoque: 'Em estoque', alugado: 'Alugado', manutencao: 'Em manutenção', vendido: 'Vendido'};
-const BADGE_STATUS = {estoque: 'b-estoque', alugado: 'b-alugado', manutencao: 'b-manut', vendido: 'b-vendido'};
+const ROTULO_STATUS = {pendente: 'Falta preencher', estoque: 'Em estoque', alugado: 'Alugado', manutencao: 'Em manutenção', vendido: 'Vendido'};
+const BADGE_STATUS = {pendente: 'b-aberto', estoque: 'b-estoque', alugado: 'b-alugado', manutencao: 'b-manut', vendido: 'b-vendido'};
 const CONDICOES = ['', 'Novo (lacrado)', 'Seminovo - excelente', 'Seminovo - bom', 'Com marcas de uso', 'Vitrine'];
 const MODELOS = ['iPhone 11', 'iPhone 11 Pro', 'iPhone 11 Pro Max', 'iPhone 12', 'iPhone 12 mini', 'iPhone 12 Pro', 'iPhone 12 Pro Max', 'iPhone 13', 'iPhone 13 mini', 'iPhone 13 Pro', 'iPhone 13 Pro Max', 'iPhone 14', 'iPhone 14 Plus', 'iPhone 14 Pro', 'iPhone 14 Pro Max', 'iPhone 15', 'iPhone 15 Plus', 'iPhone 15 Pro', 'iPhone 15 Pro Max', 'iPhone 16', 'iPhone 16 Plus', 'iPhone 16 Pro', 'iPhone 16 Pro Max', 'iPhone 16e', 'iPhone 17', 'iPhone 17 Pro', 'iPhone 17 Pro Max', 'iPhone Air'];
 const VIEWS = [['inicio', 'Simulador'], ['painel', 'Painel'], ['estoque', 'Estoque'], ['aparelhos', 'Aparelhos'], ['clientes', 'Clientes'], ['cadastrados', 'Cadastrados'], ['contratos', 'Contratos'], ['financeiro', 'Financeiro'], ['custos', 'Custos'], ['onlocker', 'OnLocker'], ['config', 'Configurações']];
@@ -544,7 +545,10 @@ const contratoAtivo = id => db.contracts.find(c => c.deviceId === id && c.status
 const clienteDe = id => db.clients.find(c => c.id === id);
 const aparelhoDe = id => db.devices.find(d => d.id === id);
 const contratoDe = id => db.contracts.find(c => c.id === id);
-const statusAp = d => d.status === 'vendido' ? 'vendido' : contratoAtivo(d.id) ? 'alugado' : (d.status === 'manutencao' ? 'manutencao' : 'estoque');
+// Veio sozinho do OnLocker e ainda não tem custo nem contrato: não conta como pronto para alugar
+const veioDoOnl = d => String(d.id).startsWith('onl-');
+const faltaPreencher = d => veioDoOnl(d) && d.status === 'estoque' && !(num(d.custoCompra) > 0);
+const statusAp = d => d.status === 'vendido' ? 'vendido' : contratoAtivo(d.id) ? 'alugado' : d.status === 'manutencao' ? 'manutencao' : faltaPreencher(d) ? 'pendente' : 'estoque';
 function pagamentosDoAparelho(id){ const ids = new Set(contratosDo(id).map(c => c.id)); return db.payments.filter(p => ids.has(p.contractId)); }
 function pagamentosDoCliente(id){ const ids = new Set(db.contracts.filter(c => c.clientId === id).map(c => c.id)); return db.payments.filter(p => ids.has(p.contractId)); }
 
@@ -572,8 +576,8 @@ function finAparelho(d){
 
 function totais(){
   const T = hoje(), mes = T.slice(0, 7);
-  const chave = {alugado: 'alugados', estoque: 'estoque', manutencao: 'manut', vendido: 'vendidos'};
-  const t = {alugados: 0, estoque: 0, manut: 0, vendidos: 0, custo: 0, recebido: 0, impostos: 0, lucro: 0, recMes: 0, mensal: 0, contratosAtivos: 0, aberto: 0, atraso: 0, multaAberta: 0, qAtraso: 0, inadimplencia: 0};
+  const chave = {pendente: 'pendentes', alugado: 'alugados', estoque: 'estoque', manutencao: 'manut', vendido: 'vendidos'};
+  const t = {pendentes: 0, alugados: 0, estoque: 0, manut: 0, vendidos: 0, custo: 0, recebido: 0, impostos: 0, lucro: 0, recMes: 0, mensal: 0, contratosAtivos: 0, aberto: 0, atraso: 0, multaAberta: 0, qAtraso: 0, inadimplencia: 0};
   for (const d of db.devices){
     t[chave[statusAp(d)]]++;
     const f = finAparelho(d);
@@ -861,7 +865,7 @@ function tabelaParcelas(lista, vazioMsg = 'Nada aqui.', compacto = false){
 
 // ============ Valores que editam ao clicar (custo e aluguel) ============
 const LAPIS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>';
-const editavel = (valor, campo, id) => `<span class="editavel" data-act="editar-inline" data-campo="${campo}" data-id="${h(id)}" title="Clique para editar">${brl(valor)}${LAPIS}</span>`;
+const editavel = (valor, campo, id) => `<span class="editavel" data-act="editar-inline" data-campo="${campo}" data-id="${h(id)}" title="Clique para editar">${campo === 'custo' && !num(valor) ? 'informar custo' : brl(valor)}${LAPIS}</span>`;
 function editarInline(el){
   if (!el || el.querySelector('input')) return;
   const {campo, id} = el.dataset;
@@ -917,23 +921,25 @@ function aplicarInline(campo, id, txt){
 
 function tabelaAparelhos(lista){
   if (!lista.length) return '<div class="vazio">Nenhum aparelho cadastrado ainda.</div>';
-  return `<div class="tabela-wrap"><table>
+  const ordenada = lista.slice().sort((a, b) => (statusAp(a) === 'pendente' ? 0 : 1) - (statusAp(b) === 'pendente' ? 0 : 1));
+  return `<div class="tabela-wrap"><table class="tab-cad tab-ap">
     <thead><tr><th>Aparelho</th><th>Status</th><th class="num">Custo de compra</th><th class="num">Aluguel por mês</th><th class="num">Recebido</th><th class="num">Lucro até hoje</th><th class="num">Lucro previsto</th><th>Custo já recuperado</th><th></th></tr></thead>
-    <tbody>${lista.map(d => {
+    <tbody>${ordenada.map(d => {
       const f = finAparelho(d), s = statusAp(d), w = Math.min(100, Math.max(0, f.pctCusto));
       const c = contratoAtivo(d.id);
       const teveAluguel = c || pagamentosDoAparelho(d.id).length;
       const podeAlugar = !c && d.status !== 'vendido';
+      const apelido = onlDoAparelho(d)?.alias || '';
       return `<tr class="click" data-act="ir-aparelho" data-id="${d.id}">
-        <td><b>${h(nomeAp(d))}</b><br><span class="muted">IMEI ${h(d.imei || '—')}${temBateria(d) ? ` · bateria ${num(d.bateria)}%` : ''}</span></td>
-        <td><span class="badge ${BADGE_STATUS[s]}">${ROTULO_STATUS[s]}</span>${c ? `<div class="muted" style="font-size:12px;margin-top:4px">${h(clienteDe(c.clientId)?.nome || '')}</div>` : ''}${d.status === 'vendido' ? '' : `<div style="margin-top:6px">${tagsOnl(d)}</div>`}</td>
-        <td class="num">${d.status === 'vendido' ? brl(f.compra) : editavel(f.compra, 'custo', d.id)}${f.manut ? `<div class="muted" style="font-size:12px">+ ${brl(f.manut)} manutenção</div>` : ''}</td>
-        <td class="num">${c ? editavel(c.mensalidade, 'mensalidade', c.id) : '<span class="muted">—</span>'}</td>
-        <td class="num">${brl(f.recebido)}</td>
-        <td class="num" style="color:${f.lucro >= 0 ? 'var(--green2)' : 'var(--red2)'}"><b>${brl(f.lucro)}</b></td>
-        <td class="num">${teveAluguel ? `<b style="color:${f.previsao >= 0 ? 'var(--green2)' : 'var(--red2)'}">${brl(f.previsao)}</b>` : '<span class="muted" style="font-size:12px">alugue para ver</span>'}</td>
-        <td><div style="display:flex;align-items:center;gap:10px"><div class="prog ${f.lucro < 0 ? 'neg' : ''}" style="flex:1"><div style="width:${w}%"></div></div><span>${pct(f.pctCusto)}</span></div></td>
-        <td class="num">${podeAlugar ? `<button class="btn-s btn-v" data-act="novo-contrato" data-aparelho="${d.id}">Alugar</button>` : ''}</td>
+        <td class="c-nome"><b>${h(nomeAp(d))}</b>${apelido ? `<div style="font-size:12px;color:var(--gold2)">${h(apelido)}</div>` : ''}<div class="muted ids">IMEI ${h(d.imei || '—')}</div><div class="muted ids">Série ${h(d.serie || '—')}${temBateria(d) ? ` · bateria ${num(d.bateria)}%` : ''}</div></td>
+        <td class="c-data"><span class="badge ${BADGE_STATUS[s]}">${ROTULO_STATUS[s]}</span>${c ? `<div class="muted" style="font-size:12px;margin-top:4px">${h(clienteDe(c.clientId)?.nome || '')}</div>` : ''}${d.status === 'vendido' ? '' : `<div style="margin-top:6px">${tagsOnl(d)}</div>`}</td>
+        <td class="num" data-l="Custo de compra">${d.status === 'vendido' ? brl(f.compra) : editavel(f.compra, 'custo', d.id)}${f.manut ? `<div class="muted" style="font-size:12px">+ ${brl(f.manut)} manutenção</div>` : ''}</td>
+        <td class="num" data-l="Aluguel por mês">${c ? editavel(c.mensalidade, 'mensalidade', c.id) : podeAlugar ? `<span class="editavel" data-act="novo-contrato" data-aparelho="${d.id}" title="Escolher cliente e parcela">definir parcela${LAPIS}</span>` : '<span class="muted">—</span>'}</td>
+        <td class="num" data-l="Recebido">${brl(f.recebido)}</td>
+        <td class="num" data-l="Lucro até hoje" style="color:${f.lucro >= 0 ? 'var(--green2)' : 'var(--red2)'}"><b>${brl(f.lucro)}</b></td>
+        <td class="num" data-l="Lucro previsto">${teveAluguel ? `<b style="color:${f.previsao >= 0 ? 'var(--green2)' : 'var(--red2)'}">${brl(f.previsao)}</b>` : '<span class="muted" style="font-size:12px">alugue para ver</span>'}</td>
+        <td data-l="Custo já recuperado"><div style="display:flex;align-items:center;gap:10px"><div class="prog ${f.lucro < 0 ? 'neg' : ''}" style="flex:1"><div style="width:${w}%"></div></div><span>${pct(f.pctCusto)}</span></div></td>
+        <td class="num c-acoes"><div class="linha-acao" style="justify-content:flex-end;flex-wrap:nowrap">${podeAlugar ? `<button class="btn-s btn-v" data-act="novo-contrato" data-aparelho="${d.id}">Alugar</button>` : ''}<button class="btn-s" data-act="editar-aparelho" data-id="${d.id}">Editar</button></div></td>
       </tr>`;
     }).join('')}</tbody></table></div>
     <div class="muted" style="font-size:12px;margin-top:6px">Clique no custo ou no aluguel para editar. Lucro previsto = tudo o que o contrato vai render, menos imposto e custo.</div>`;
@@ -1184,7 +1190,7 @@ function vPainel(){
   const vencidas = db.payments.filter(atrasada).sort(porVencimento).slice(0, 8);
   const proximas = db.payments.filter(p => !p.pagoEm && p.vencimento >= T && diasEntre(T, p.vencimento) <= 30).sort(porVencimento);
   const semDados = !db.devices.length && !db.clients.length;
-  const cont = {alugado: 0, estoque: 0, manutencao: 0, vendido: 0};
+  const cont = {pendente: 0, alugado: 0, estoque: 0, manutencao: 0, vendido: 0};
   for (const d of db.devices) cont[statusAp(d)]++;
   const est = listaEstoque();
   const tcf = totaisCustos(), lucroReal = r2(t.lucro - tcf.acumulado);
@@ -1199,7 +1205,7 @@ function vPainel(){
   </div>
   ${semDados ? '<div class="aviso">Ainda não há dados. Cadastre um aparelho para começar, ou carregue os dados de exemplo em Configurações.</div>' : ''}
   <div class="kpis">
-    ${kpiN('Aparelhos', db.devices.length, {f: 'int', s: `${t.alugados} alugados · ${t.estoque} em estoque`, i: 0})}
+    ${kpiN('Aparelhos', db.devices.length, {f: 'int', s: `${t.alugados} alugados · ${t.estoque} em estoque${t.pendentes ? ` · ${t.pendentes} a preencher` : ''}`, i: 0})}
     ${kpiN('Custo total', t.custo, {s: 'aquisição + manutenções', i: 1})}
     ${kpiN('Já recebido', t.recebido, {s: 'aluguéis + vendas', i: 2})}
     ${kpiN('Imposto', t.impostos, {s: `${fmtNum(db.settings.impostoPct)}% sobre o que entra`, i: 3})}
@@ -1223,6 +1229,7 @@ function vPainel(){
       {rotulo: 'Alugados', v: cont.alugado, cor: '#33e08c'},
       {rotulo: 'Em estoque', v: cont.estoque, cor: '#c9a227'},
       {rotulo: 'Em manutenção', v: cont.manutencao, cor: '#e0834a'},
+      ...(cont.pendente ? [{rotulo: 'Falta preencher', v: cont.pendente, cor: '#8f86e8'}] : []),
       {rotulo: 'Vendidos', v: cont.vendido, cor: '#6b6b6b'}
     ])}</div>
     <div class="card rise" style="--i:10"><h2>Recebido por mês</h2><div class="muted" style="font-size:12px">aluguéis + vendas, últimos 6 meses</div>${grafico(serieMensal())}</div>
@@ -1253,7 +1260,7 @@ function vEstoque(){
     ${kpi('Bateria média', media === null ? '—' : media + '%', bats.length ? `${bats.length} de ${lista.length} com bateria informada` : 'informe a bateria ao cadastrar', media === null ? '' : media >= 85 ? 'ok' : media >= 80 ? 'warn' : 'bad')}
     ${kpiN('Alugados agora', alugados, {f: 'int', s: 'veja todos em Aparelhos', i: 3})}
   </div>
-  ${avisoOnlFora('aparelho')}
+  ${avisoPreencher()}
   ${lista.length ? gradeEstoque(lista) : '<div class="vazio">Nenhum iPhone parado no estoque. Clique em "+ Colocar iPhone no estoque".</div>'}`;
 }
 
@@ -1263,7 +1270,7 @@ function vAparelhos(){
     <div><h1>Aparelhos</h1><div class="sub">Custo de aquisição, manutenção e quanto cada iPhone já rendeu</div></div>
     <div class="linha-acao"><button class="btn-p" data-act="novo-aparelho">+ Novo aparelho</button></div>
   </div>
-  ${avisoOnlFora('aparelho')}
+  ${avisoPreencher()}
   ${tabelaAparelhos(db.devices.slice().reverse())}`;
 }
 
@@ -1292,7 +1299,7 @@ function vAparelho(){
     <div>
       <span class="lnk" data-act="nav" data-v="aparelhos">← Aparelhos</span>
       <h1>${h(nomeAp(d))}</h1>
-      <div class="sub">IMEI ${h(d.imei || 'não informado')} · <span class="badge ${BADGE_STATUS[s]}">${ROTULO_STATUS[s]}</span>${ativo ? ' · alugado para ' + h(clienteDe(ativo.clientId)?.nome) : ''}</div>
+      <div class="sub">IMEI ${h(d.imei || 'não informado')} · Série ${h(d.serie || 'não informada')} · <span class="badge ${BADGE_STATUS[s]}">${ROTULO_STATUS[s]}</span>${ativo ? ' · alugado para ' + h(clienteDe(ativo.clientId)?.nome) : ''}</div>
     </div>
     <div class="linha-acao">
       <button data-act="editar-aparelho" data-id="${d.id}">Editar</button>
@@ -1348,7 +1355,6 @@ function vClientes(){
     <div><h1>Clientes</h1><div class="sub">Quem aluga, contato e situação de pagamento</div></div>
     <div class="linha-acao"><button class="btn-p" data-act="novo-cliente">+ Novo cliente</button></div>
   </div>
-  ${avisoOnlFora('cliente')}
   ${lista.length ? `<div class="tabela-wrap"><table>
     <thead><tr><th>Nome</th><th>Telefone</th><th>Cidade</th><th class="num">Contratos ativos</th><th class="num">Mensalidades</th><th class="num">Em atraso</th></tr></thead>
     <tbody>${linhas}</tbody></table></div>` : '<div class="vazio">Nenhum cliente cadastrado ainda.</div>'}`;
@@ -1985,7 +1991,7 @@ async function onlockerAcao(acao, extra = {}){
   try {
     const r = await chamarOnlocker({acao, ...extra});
     onl.res = {acao, status: r.status, dados: r.dados};
-    if (acao === 'dispositivos'){ const l = listaDevices(r.dados); if (l) juntarListaOnl(l); }
+    if (acao === 'dispositivos'){ const l = listaDevices(r.dados); if (l){ juntarListaOnl(l); await importarDoOnl(); } }
   } catch (e){
     onl.res = e.dados !== undefined ? {acao, status: e.status || 'erro', dados: e.dados} : null;
     onl.erro = e.message || String(e);
@@ -2031,11 +2037,14 @@ async function sincronizarAgora(quieto = false){
       try { j = await error.context.json(); } catch (_) {}
       throw new Error(j?.erro || 'Não consegui sincronizar agora.');
     }
-    if (!quieto) toast('Dados do OnLocker atualizados.');
+    await carregarSyncOnl();
+    const novos = await importarDoOnl();
+    if (novos) toast(`Veio do OnLocker: ${novos}.`);
+    else if (!quieto) toast('Dados do OnLocker atualizados.');
   } catch (e){
     if (!quieto) toast('Não deu certo: ' + (e?.message || e));
+    try { await carregarSyncOnl(); } catch (_) {}
   }
-  try { await carregarSyncOnl(); } catch (_) {}
   onl.sync.rodando = false; desenhar();
 }
 // Ao abrir o site: se a última leitura tem 1 hora ou mais, puxa tudo de novo do OnLocker
@@ -2194,7 +2203,7 @@ function trazerClienteOnl(cpf){
 // Todos os aparelhos da loja no OnLocker, estejam ou não cadastrados no site
 const aparelhoDoOnl = o => db.devices.find(d => String(onlDoAparelho(d)?.id ?? '') === String(o.id)) || null;
 const aparelhosOnlFora = () => onl.lista.filter(o => !aparelhoDoOnl(o));
-const clientesOnlFora = () => clientesOnl().filter(c => soNumeros(c.cpf).length === 11 && !clienteDoCpf(c.cpf));
+const clientesOnlFora = () => clientesOnl().filter(c => soNumeros(c.cpf).length === 11 && !clienteDoCpf(c.cpf) && !db.clients.some(x => x.id === 'onl-' + c.id));
 const capacidadeOnl = o => { const g = num(o.storage_total_gb), c = g >= 1000 ? '1 TB' : g ? g + ' GB' : ''; return CAPS.includes(c) ? c : ''; };
 const licencaOnl = o => o.license_status ? `${o.license_status === 'active' ? 'Ativa' : h(o.license_status)}${o.license_expires_at ? ' até ' + fmtData(String(o.license_expires_at).slice(0, 10)) : ''}` : '—';
 const mapaOnl = o => o.latitude != null && o.longitude != null && o.latitude !== '' && o.longitude !== '' ? `https://www.google.com/maps?q=${encodeURIComponent(o.latitude)},${encodeURIComponent(o.longitude)}` : '';
@@ -2244,16 +2253,66 @@ function trazerAparelhoOnl(id){
   if (aparelhoDoOnl(o)) return toast('Esse aparelho já está no site.');
   formAparelho(null, {modelo: o.model || '', capacidade: capacidadeOnl(o), imei: soNumeros(o.imei), serie: o.serial_number || '', obs: o.alias ? `No OnLocker: ${o.alias}` : ''});
 }
-// Aviso nas abas Clientes, Estoque e Aparelhos: o que está no OnLocker e ainda falta no site
-function avisoOnlFora(tipo){
-  const lista = tipo === 'cliente' ? clientesOnlFora() : aparelhosOnlFora();
-  if (!lista.length) return '';
-  const botoes = lista.slice(0, 6).map(x => tipo === 'cliente'
-    ? `<button class="btn-s" data-act="onl-trazer-cliente" data-cpf="${h(soNumeros(x.cpf))}">+ ${h(String(x.name || '').trim())}</button>`
-    : `<button class="btn-s" data-act="onl-trazer-aparelho" data-id="${h(x.id)}">+ ${h(x.alias || x.model)}</button>`).join('');
-  const oque = tipo === 'cliente' ? (lista.length === 1 ? '1 cliente está' : `${lista.length} clientes estão`) : (lista.length === 1 ? '1 aparelho está' : `${lista.length} aparelhos estão`);
-  return `<div class="aviso com-acao"><div><b>${oque} no OnLocker e ainda não aqui.</b> Clique no nome: os dados já vêm preenchidos${tipo === 'cliente' ? '' : ', só faltam a cor e o valor da compra'}.</div>
-    <div class="linha-acao">${botoes}${lista.length > 6 ? '<button class="btn-s" data-act="nav" data-v="onlocker">Ver todos</button>' : ''}</div></div>`;
+// ===== Importação automática: toda leitura do OnLocker cria aqui o que ainda não existe =====
+// O custo e a parcela são seus: o OnLocker não manda, e o que você preencher nunca é trocado.
+const CORES_APELIDO = ['Preto', 'Branco', 'Azul', 'Roxo', 'Verde', 'Rosa', 'Amarelo', 'Vermelho', 'Dourado', 'Prata', 'Grafite', 'Cinza', 'Laranja', 'Natural', 'Deserto'];
+function corDoApelido(apelido){
+  const palavras = normTxt(apelido).split(' ');
+  return CORES_APELIDO.find(c => palavras.includes(normTxt(c))) || '';
+}
+const aparelhoNovoOnl = o => ({id: 'onl-' + o.id, modelo: o.model || 'iPhone', capacidade: capacidadeOnl(o), cor: corDoApelido(o.alias), imei: soNumeros(o.imei), serie: String(o.serial_number || '').trim().toUpperCase(),
+  bateria: '', condicao: '', acompanha: '', custoCompra: 0, dataCompra: '', fornecedor: '', status: 'estoque', vendaValor: 0, vendaData: '', obs: o.alias ? `No OnLocker: ${o.alias}` : 'Veio do OnLocker.'});
+const clienteNovoOnl = c => ({id: 'onl-' + c.id, nome: String(c.name || '').trim(), cpf: fmtCpf(c.cpf), telefone: c.phone || c.whatsapp || '', email: c.email || '', cidade: cidadeOnl(c), endereco: enderecoOnl(c), obs: 'Veio do OnLocker.'});
+// Grava só o que não existe no banco (se outra aba já criou, vale o de lá) e traz a versão do banco
+async function inserirNovos(tabela, regs){
+  if (!regs.length) return 0;
+  const {error} = await sb.from(tabela).upsert(regs.map(paraLinha), {onConflict: 'id', ignoreDuplicates: true});
+  if (error) throw error;
+  const {data, error: e2} = await sb.from(tabela).select('*').in('id', regs.map(r => r.id));
+  if (e2) throw e2;
+  let n = 0;
+  for (const r of data.map(deLinha)){
+    if (db[tabela].some(x => x.id === r.id)) continue;
+    db[tabela].push(r); snap[tabela][r.id] = JSON.stringify(r); n++;
+  }
+  return n;
+}
+// Aparelho já cadastrado sem série, IMEI ou capacidade: completa só o que está em branco
+async function completarAparelhos(){
+  for (const d of db.devices){
+    const o = onlDoAparelho(d);
+    if (!o) continue;
+    const novo = {};
+    if (!d.serie && o.serial_number) novo.serie = String(o.serial_number).trim().toUpperCase();
+    if (!d.imei && o.imei) novo.imei = soNumeros(o.imei);
+    if (!d.capacidade && capacidadeOnl(o)) novo.capacidade = capacidadeOnl(o);
+    if (!Object.keys(novo).length) continue;
+    const semPendencia = snap.devices[d.id] === JSON.stringify(d);
+    const {error} = await sb.from('devices').update(novo).eq('id', d.id);
+    if (error) throw error;
+    Object.assign(d, novo);
+    if (semPendencia) snap.devices[d.id] = JSON.stringify(d);
+  }
+}
+async function importarDoOnl(){
+  if (!sb || !db || onl.importando) return '';
+  onl.importando = true; onl.erroImportar = '';
+  try {
+    const a = await inserirNovos('devices', aparelhosOnlFora().map(aparelhoNovoOnl));
+    const c = await inserirNovos('clients', clientesOnlFora().filter(x => x.id && String(x.name || '').trim()).map(clienteNovoOnl));
+    await completarAparelhos();
+    return [a ? `${a} aparelho${a > 1 ? 's' : ''}` : '', c ? `${c} cliente${c > 1 ? 's' : ''}` : ''].filter(Boolean).join(' e ');
+  } catch (e){
+    onl.erroImportar = e?.message || String(e);
+    return '';
+  } finally { onl.importando = false; }
+}
+function avisoPreencher(){
+  const n = db.devices.filter(d => statusAp(d) === 'pendente').length;
+  const erro = onl.erroImportar ? avisoVermelho(`<b>Não consegui trazer os dados novos do OnLocker:</b> ${h(onl.erroImportar)}`) : '';
+  if (!n) return erro;
+  return erro + `<div class="aviso com-acao"><div><b>${n === 1 ? '1 aparelho veio' : `${n} aparelhos vieram`} do OnLocker e ${n === 1 ? 'falta' : 'faltam'} o custo e a parcela.</b> ${ui.view === 'aparelhos' ? 'Clique em "informar custo" e em "definir parcela" na linha do aparelho.' : 'Preencha na aba Aparelhos.'}</div>
+    ${ui.view === 'aparelhos' ? '' : '<div class="linha-acao"><button class="btn-s" data-act="nav" data-v="aparelhos">Abrir Aparelhos</button></div>'}</div>`;
 }
 
 // Aparelho do sistema ligado ao aparelho do OnLocker pelo IMEI (1 ou 2) ou pelo nº de série
@@ -2270,11 +2329,15 @@ async function atualizarListaOnl(){
     const r = await chamarOnlocker({acao: 'aparelhos', limit: 200});
     const l = listaDevices(r.dados);
     if (l) juntarListaOnl(l);
-    return JSON.stringify(onl.lista) !== antes;
+    const novos = await importarDoOnl();
+    if (novos) toast(`Veio do OnLocker: ${novos}.`);
+    return !!novos || JSON.stringify(onl.lista) !== antes;
   } catch (_) { return false; }
 }
 function onlDoAparelho(d){
   if (!d) return null;
+  const direto = veioDoOnl(d) ? onl.lista.find(x => 'onl-' + x.id === d.id) : null;
+  if (direto) return direto;
   const imei = soNumeros(d.imei), serie = String(d.serie || '').trim().toUpperCase();
   if (!imei && !serie) return null;
   return onl.lista.find(x => (imei && (soNumeros(x.imei) === imei || soNumeros(x.imei2) === imei))
@@ -2601,7 +2664,8 @@ function excluirAparelho(id){
   const d = aparelhoDe(id);
   if (!d) return;
   if (contratosDo(id).length) return alert('Este aparelho já teve contrato, então não dá para excluir. Se ele foi vendido, use "Registrar venda".');
-  if (!confirm(`Excluir ${nomeAp(d)}? As manutenções dele também serão apagadas.`)) return;
+  const volta = onlDoAparelho(d) ? '\n\nEle ainda está no OnLocker, então volta sozinho na próxima sincronização. Se foi vendido, use "Registrar venda".' : '';
+  if (!confirm(`Excluir ${nomeAp(d)}? As manutenções dele também serão apagadas.${volta}`)) return;
   db.devices = db.devices.filter(x => x.id !== id);
   db.maintenances = db.maintenances.filter(m => m.deviceId !== id);
   salvar();
@@ -2672,7 +2736,8 @@ function excluirCliente(id){
   const cli = clienteDe(id);
   if (!cli) return;
   if (db.contracts.some(c => c.clientId === id)) return alert('Este cliente tem contrato (ativo ou já encerrado), então não dá para excluir.');
-  if (!confirm(`Excluir o cliente ${cli.nome}?`)) return;
+  const volta = clienteOnlDoCpf(cli.cpf) ? '\n\nEle ainda está no OnLocker, então volta sozinho na próxima sincronização.' : '';
+  if (!confirm(`Excluir o cliente ${cli.nome}?${volta}`)) return;
   db.clients = db.clients.filter(c => c.id !== id);
   salvar();
   ir('clientes');
@@ -3009,7 +3074,7 @@ async function entrar(){
   document.getElementById('main').innerHTML = '<div class="vazio">Carregando seus dados…</div>';
   try {
     db = await carregarBanco();
-    try { await carregarSyncOnl(); } catch (_) {}   // se falhar, o resto do site funciona igual
+    try { await carregarSyncOnl(); await importarDoOnl(); } catch (_) {}   // se falhar, o resto do site funciona igual
     try { await carregarCadastrados(); } catch (_) {}
     ui.view = 'inicio';
     status('Tudo salvo', 'ok');
