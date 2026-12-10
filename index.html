@@ -1577,6 +1577,7 @@ async function enviarPdfs(clienteId, arquivos){
   if (!arquivos.length || !clienteDe(clienteId)) return;
   if (ctrPdf.enviando) return toast('Espere terminar o envio do outro PDF.');
   ctrPdf.enviando = clienteId;
+  const st = document.getElementById('status'), antes = [st.textContent, st.className];
   status('Enviando o contrato…');
   render();
   const erros = [];
@@ -1586,7 +1587,7 @@ async function enviarPdfs(clienteId, arquivos){
     catch (e){ erros.push(`${arq.name}: ${e?.message || e}`); }
   }
   ctrPdf.enviando = '';
-  if (erros.length) status('Erro ao enviar o contrato', 'erro'); else status('Tudo salvo', 'ok');
+  if (st.textContent === 'Enviando o contrato…') status(...antes);   // volta o aviso que estava antes
   renderQuieto();
   if (ok) toast(ok > 1 ? `${ok} PDFs fixados.` : 'Contrato fixado.');
   if (erros.length) alert('Não consegui fixar:\n\n' + erros.join('\n'));
