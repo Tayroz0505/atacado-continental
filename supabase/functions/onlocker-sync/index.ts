@@ -10,7 +10,7 @@
 //
 // Rotas usadas (todas em /api/integration, as únicas que a chave da loja libera):
 //  contract-schema, devices (paginado), devices/{id}/contract, customers (paginado),
-//  customer-status/{cpf} e contracts/latest/{cpf}.
+//  customer-status/{cpf}, contracts/latest/{cpf} e webhooks (só leitura).
 
 import { createClient, SupabaseClient } from "npm:@supabase/supabase-js@2";
 
@@ -92,6 +92,13 @@ async function todasAsPaginas(chave: string, rota: string): Promise<{ sit: strin
     if (parte.length < POR_PAGINA || (Number.isFinite(total) && itens.length >= total)) break;
   }
   return { sit: "ok", itens };
+}
+
+// Os links de autocadastro vêm com um token que dá acesso ao formulário do cliente: não guardamos.
+function semTokens(d: any): any {
+  if (!d?.customer) return d;
+  const { form_token: _a, last_form_token: _b, ...customer } = d.customer;
+  return { ...d, customer };
 }
 
 // Faz as consultas de 4 em 4 para não estourar o limite do OnLocker
@@ -185,6 +192,7 @@ async function sincronizarUsuario(admin: SupabaseClient, chave: string, userId: 
 
     // 4) Todos os clientes da loja
     const cl = await todasAsPaginas(chave, "/api/integration/customers");
+    const cpfsOnl = cl.itens.map((c: any) => String(c.cpf ?? ""));
     resumo.clientes = cl.sit;
     if (cl.sit === "ok") {
       const itens = cl.itens.map((c: any, i: number) => ({
@@ -194,10 +202,10 @@ async function sincronizarUsuario(admin: SupabaseClient, chave: string, userId: 
       resumo.qtd_clientes = itens.length;
     }
 
-    // 5) Situação no OnLocker de cada cliente do site (pelo CPF) e o último contrato dele
+    // 5) Cadastro completo pelo CPF (clientes do site e do OnLocker) e o último contrato de cada um
     const { data: clientes, error: e1 } = await admin.from("clients").select("cpf").eq("user_id", userId);
     if (e1) throw e1;
-    const cpfs = [...new Set((clientes ?? []).map((c: any) => String(c.cpf ?? "").replace(/\D/g, "")).filter((c) => c.length === 11))]
+    const cpfs = [...new Set([...(clientes ?? []).map((c: any) => String(c.cpf ?? "")), ...cpfsOnl].map((c) => c.replace(/\D/g, "")).filter((c) => c.length === 11))]
       .slice(0, LIMITE_CPFS);
 
     const st = await emLotes(cpfs, (cpf) => pegar(chave, `/api/integration/customer-status/${cpf}`));
@@ -205,7 +213,7 @@ async function sincronizarUsuario(admin: SupabaseClient, chave: string, userId: 
     let falhasCpf = 0, sitCpf = "ok";
     st.forEach((r, j) => {
       const s = situacao(r);
-      if (s === "ok") porCpf.push({ tipo: "cliente_cpf", chave: cpfs[j], dados: r.dados });
+      if (s === "ok") porCpf.push({ tipo: "cliente_cpf", chave: cpfs[j], dados: semTokens(r.dados) });
       else { falhasCpf++; sitCpf = s; }
     });
     // Se falhou parte, atualiza o que veio e mantém o resto como estava
@@ -227,6 +235,17 @@ async function sincronizarUsuario(admin: SupabaseClient, chave: string, userId: 
     });
     await gravar(admin, userId, "contrato_cpf", ultimos, agora, !falhasUlt);
     resumo.ultimo_contrato = cadastrados.length ? sitUlt : "sem_clientes";
+
+    // 6) Avisos automáticos (webhook): só lê se está configurado. O segredo, se vier, não é guardado.
+    const wh = await pegar(chave, "/api/integration/webhooks");
+    resumo.webhook = situacao(wh);
+    if (resumo.webhook === "ok") {
+      const w = wh.dados?.webhook ?? wh.dados?.data ?? wh.dados ?? {};
+      resumo.webhook_campos = Object.keys(w);
+      resumo.webhook_ligado = Boolean(w.url ?? w.webhook_url ?? w.endpoint);
+      const ev = w.events ?? w.webhook_events ?? w.supported_events ?? wh.dados?.supported_events;
+      if (Array.isArray(ev)) resumo.webhook_eventos = ev;
+    }
   } catch (e) {
     erro = (e as Error)?.message ?? String(e);
   }
