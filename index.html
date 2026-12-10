@@ -371,6 +371,26 @@ tr.sel td{background:rgba(201,162,39,.12)}
 .cob-grid textarea{padding:12px 14px;border:1px solid #2a2a2a;border-radius:14px;background:#0b0b0b;color:var(--txt);width:100%;font:inherit;font-size:13px;line-height:1.5;resize:vertical}
 .cob-grid .f span,.cob-img .lbl{display:block;margin-bottom:6px}
 .cob-img img{width:100%;max-height:320px;object-fit:contain;border-radius:14px;border:1px solid var(--line);background:#0b0b0b}
+/* ===== Contrato em PDF (tela do cliente) ===== */
+.pdf-topo{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.pdf-card{transition:border-color .25s,box-shadow .25s}
+.pdf-card.solta{border-color:var(--gold);box-shadow:0 0 0 4px rgba(201,162,39,.16)}
+.pdf-linha{display:flex;align-items:center;gap:14px;padding:14px 0;border-top:1px solid var(--line)}
+.pdf-topo + .pdf-linha{margin-top:14px}
+.pdf-linha:last-child{padding-bottom:0}
+.pdf-ic{flex-shrink:0;width:42px;height:50px;border-radius:10px;display:flex;align-items:center;justify-content:center;background:var(--red-soft);border:1px solid rgba(239,83,80,.35);color:var(--red2);font-size:12px;font-weight:800;letter-spacing:.04em}
+.pdf-nome{flex:1;min-width:0}
+.pdf-nome b{display:block;overflow-wrap:anywhere}
+.pdf-linha .linha-acao{flex-shrink:0}
+.pdf-vazio{display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center;margin-top:14px;padding:24px 16px;border:1px dashed #3a3a3a;border-radius:16px;color:var(--mut)}
+.modal.modal-pdf{width:min(1100px,100%);height:92vh;display:flex;flex-direction:column;overflow:hidden;padding:18px}
+.modal-pdf h3{border:0;margin:0;padding:0;font-size:17px;overflow-wrap:anywhere;min-width:0;flex:1 1 200px}
+.modal-pdf iframe{flex:1;width:100%;min-height:0;margin-top:14px;border:0;border-radius:14px;background:#2a2a2a}
+@media (max-width:640px){
+  .pdf-linha{flex-wrap:wrap}
+  .pdf-linha .linha-acao{width:100%}
+  .pdf-linha .linha-acao button{flex:1}
+}
 /* ===== Links de pagamento por modelo ===== */
 .lk-row{display:grid;grid-template-columns:minmax(170px,1fr) 2fr auto;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
 .lk-row:last-child{border-bottom:0}
@@ -1490,6 +1510,7 @@ function vCliente(){
     ${kpi('Em aberto', brl(somar(ps.filter(p => !p.pagoEm), 'valor')), 'ainda não pago')}
     ${kpi('Em atraso', brl(somar(ps.filter(atrasada), 'valor')), 'parcelas vencidas', ps.some(atrasada) ? 'bad' : 'ok')}
   </div>
+  ${cardPdfCliente(cli)}
   <div class="card info">
     <div><span>CPF</span>${h(cli.cpf || '—')}</div>
     <div><span>E-mail</span>${h(cli.email || '—')}</div>
@@ -1503,6 +1524,170 @@ function vCliente(){
   <h2>Parcelas</h2>
   ${tabelaParcelas(ps, 'Nenhuma parcela ainda.')}`;
 }
+
+// ============ Contrato em PDF, fixado na tela do cliente ============
+// O arquivo fica na pasta privada "contratos" do Supabase (só abre com o login) e a tabela
+// contract_files guarda de qual cliente ele é. Não passa pelo salvar(): grava na hora.
+const PDF_MAX_MB = 20;
+const ctrPdf = {lista: [], erro: '', enviando: '', url: ''};
+const pdfDe = id => ctrPdf.lista.find(x => x.id === id);
+const pdfsDoCliente = id => ctrPdf.lista.filter(x => x.clientId === id);
+const fmtTamanho = b => num(b) >= 1048576 ? fmtNum((b / 1048576).toFixed(1)) + ' MB' : Math.max(1, Math.round(num(b) / 1024)) + ' KB';
+async function carregarPdfs(){
+  try {
+    ctrPdf.lista = (await lerTudo('contract_files')).map(r => ({...deLinha(r), criadoEm: r.created_at})).reverse();   // o mais novo em cima
+    ctrPdf.erro = '';
+  } catch (e){ ctrPdf.erro = e?.message || String(e); }
+}
+function cardPdfCliente(cli){
+  const lista = pdfsDoCliente(cli.id);
+  const enviando = ctrPdf.enviando === cli.id, trava = ctrPdf.enviando ? 'disabled' : '';
+  return `<div class="card pdf-card" id="pdf-card">
+    <div class="pdf-topo">
+      <div class="lbl">Contrato em PDF</div>
+      ${lista.length ? `<button class="btn-s" data-act="pdf-fixar" data-id="${h(cli.id)}" ${trava}>${enviando ? 'Enviando…' : '+ Fixar outro PDF'}</button>` : ''}
+    </div>
+    ${ctrPdf.erro ? `<div class="erro">Não consegui ler os contratos em PDF: ${h(ctrPdf.erro)}</div>` : ''}
+    ${lista.map(x => `<div class="pdf-linha">
+      <div class="pdf-ic" aria-hidden="true">PDF</div>
+      <div class="pdf-nome"><b>${h(x.nome)}</b><div class="muted" style="font-size:12px;margin-top:2px">Fixado em ${h(fmtDataHora(x.criadoEm))} · ${fmtTamanho(x.tamanho)}</div></div>
+      <div class="linha-acao">
+        <button class="btn-s btn-p" data-act="pdf-abrir" data-id="${h(x.id)}">Abrir</button>
+        <button class="btn-s" data-act="pdf-baixar" data-id="${h(x.id)}">Baixar</button>
+        <button class="btn-s btn-d" data-act="pdf-excluir" data-id="${h(x.id)}">Excluir</button>
+      </div>
+    </div>`).join('')}
+    ${!lista.length && !ctrPdf.erro ? `<div class="pdf-vazio">
+      <div>Nenhum contrato fixado ainda. Escolha o PDF ou arraste o arquivo para cá.</div>
+      <button class="btn-p" data-act="pdf-fixar" data-id="${h(cli.id)}" ${trava}>${enviando ? 'Enviando…' : 'Fixar contrato em PDF'}</button>
+    </div>` : ''}
+  </div>`;
+}
+function escolherPdf(clienteId){
+  const inp = document.createElement('input');
+  inp.type = 'file';
+  inp.accept = 'application/pdf,.pdf';
+  inp.multiple = true;
+  inp.onchange = () => enviarPdfs(clienteId, [...inp.files]);
+  inp.click();
+}
+// Confere pelo conteúdo: todo PDF começa com "%PDF-", não importa o nome do arquivo
+const ehPdf = async arq => (await arq.slice(0, 1024).text()).includes('%PDF-');
+async function enviarPdfs(clienteId, arquivos){
+  if (!arquivos.length || !clienteDe(clienteId)) return;
+  if (ctrPdf.enviando) return toast('Espere terminar o envio do outro PDF.');
+  ctrPdf.enviando = clienteId;
+  status('Enviando o contrato…');
+  render();
+  const erros = [];
+  let ok = 0;
+  for (const arq of arquivos){
+    try { await enviarPdf(clienteId, arq); ok++; }
+    catch (e){ erros.push(`${arq.name}: ${e?.message || e}`); }
+  }
+  ctrPdf.enviando = '';
+  if (erros.length) status('Erro ao enviar o contrato', 'erro'); else status('Tudo salvo', 'ok');
+  renderQuieto();
+  if (ok) toast(ok > 1 ? `${ok} PDFs fixados.` : 'Contrato fixado.');
+  if (erros.length) alert('Não consegui fixar:\n\n' + erros.join('\n'));
+}
+async function enviarPdf(clienteId, arq){
+  if (arq.size > PDF_MAX_MB * 1048576) throw new Error(`o arquivo tem mais de ${PDF_MAX_MB} MB.`);
+  if (!await ehPdf(arq)) throw new Error('este arquivo não é um PDF.');
+  const {data: u} = await sb.auth.getUser();
+  if (!u?.user) throw new Error('sua sessão acabou. Entre de novo no site.');
+  const id = uid();
+  const caminho = `${u.user.id}/${clienteId}/${id}.pdf`;
+  const pasta = sb.storage.from('contratos');
+  const {error} = await pasta.upload(caminho, new Blob([arq], {type: 'application/pdf'}), {contentType: 'application/pdf'});
+  if (error) throw error;
+  const reg = {id, client_id: clienteId, nome: (arq.name || 'contrato.pdf').slice(-200), caminho, tamanho: arq.size};
+  const {data, error: e2} = await sb.from('contract_files').insert(reg).select().single();
+  if (e2){ await pasta.remove([caminho]).catch(() => {}); throw e2; }
+  ctrPdf.lista.unshift({...deLinha(data), criadoEm: data.created_at});
+}
+async function baixarBlobPdf(x){
+  const {data, error} = await sb.storage.from('contratos').download(x.caminho);
+  if (error) throw error;
+  return data;
+}
+// No computador abre dentro do site. Celular não mostra PDF dentro da página, então abre no leitor do aparelho.
+const pdfNaPagina = () => navigator.pdfViewerEnabled !== false && !matchMedia('(pointer:coarse)').matches;
+async function abrirPdf(id){
+  const x = pdfDe(id);
+  if (!x) return;
+  if (!pdfNaPagina()) return abrirPdfFora(id);
+  fecharModal();
+  document.getElementById('modal-root').innerHTML = `<div class="over" id="over"><div class="modal modal-pdf" role="dialog" aria-label="Contrato em PDF">
+    <div class="pdf-topo"><h3>${h(x.nome)}</h3>
+      <div class="linha-acao">
+        <button class="btn-s" data-act="pdf-fora" data-id="${h(id)}">Abrir em outra aba</button>
+        <button class="btn-s" data-act="pdf-baixar" data-id="${h(id)}">Baixar</button>
+        <button class="btn-s btn-p" data-act="fechar">Fechar</button>
+      </div></div>
+    <div class="vazio" id="pdf-espera" style="margin-top:14px">Abrindo o contrato…</div>
+  </div></div>`;
+  const espera = document.getElementById('pdf-espera');
+  try {
+    const b = await baixarBlobPdf(x);
+    if (!espera.isConnected) return;   // fechou antes de carregar
+    ctrPdf.url = URL.createObjectURL(b);
+    const q = document.createElement('iframe');
+    q.title = x.nome;
+    q.src = ctrPdf.url;
+    espera.replaceWith(q);
+  } catch (e){ espera.textContent = 'Não consegui abrir o contrato: ' + (e?.message || e); }
+}
+async function abrirPdfFora(id){
+  const x = pdfDe(id);
+  if (!x) return;
+  const aba = window.open('', '_blank');   // abre já no clique, senão o navegador bloqueia
+  const {data, error} = await sb.storage.from('contratos').createSignedUrl(x.caminho, 300);   // link vale 5 minutos
+  if (error){ aba?.close(); return toast('Não consegui abrir: ' + error.message); }
+  if (aba){ aba.opener = null; aba.location.href = data.signedUrl; }
+  else location.href = data.signedUrl;
+}
+async function baixarPdf(id){
+  const x = pdfDe(id);
+  if (!x) return;
+  toast('Baixando o contrato…');
+  try {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(await baixarBlobPdf(x));
+    a.download = /\.pdf$/i.test(x.nome) ? x.nome : x.nome + '.pdf';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  } catch (e){ toast('Não consegui baixar: ' + (e?.message || e)); }
+}
+async function apagarPdfs(lista){
+  if (!lista.length) return;
+  const {error} = await sb.storage.from('contratos').remove(lista.map(x => x.caminho));
+  if (error) throw error;
+  const ids = lista.map(x => x.id);
+  const {error: e2} = await sb.from('contract_files').delete().in('id', ids);
+  if (e2) throw e2;
+  ctrPdf.lista = ctrPdf.lista.filter(x => !ids.includes(x.id));
+}
+async function excluirPdf(id){
+  const x = pdfDe(id);
+  if (!x || !confirm(`Excluir o contrato "${x.nome}"? Isso não tem volta.`)) return;
+  try { await apagarPdfs([x]); toast('Contrato excluído.'); }
+  catch (e){ toast('Não deu certo: ' + (e?.message || e)); }
+  render();
+}
+// Arrastar e soltar: vale em qualquer ponto da tela do cliente
+const soltarPdf = e => ui.view === 'cliente' && [...(e.dataTransfer?.types || [])].includes('Files') && !document.getElementById('over');
+const realcarPdf = on => document.getElementById('pdf-card')?.classList.toggle('solta', on);
+document.addEventListener('dragover', e => { if (soltarPdf(e)){ e.preventDefault(); realcarPdf(true); } });
+document.addEventListener('dragleave', e => { if (!e.relatedTarget) realcarPdf(false); });
+document.addEventListener('drop', e => {
+  if (!soltarPdf(e)) return;
+  e.preventDefault();
+  realcarPdf(false);
+  enviarPdfs(ui.id, [...e.dataTransfer.files]);
+});
 
 function vContratos(){
   const lista = db.contracts.slice().sort((a, b) => (a.status === 'ativo' ? 0 : 1) - (b.status === 'ativo' ? 0 : 1) || b.inicio.localeCompare(a.inicio));
@@ -2536,7 +2721,7 @@ function vConfig(){
   </form>
   <div class="card">
     <h2>Backup e dados</h2>
-    <p class="muted">Os dados ficam no Supabase. Exporte um arquivo de backup de vez em quando.</p>
+    <p class="muted">Os dados ficam no Supabase. Exporte um arquivo de backup de vez em quando. Os contratos em PDF não entram nesse arquivo: baixe na tela de cada cliente.</p>
     <div class="linha-acao">
       <button data-act="exportar">Exportar backup (.json)</button>
       <button data-act="importar">Importar backup</button>
@@ -2602,7 +2787,10 @@ function abrirModal(titulo, campos, aoSalvar){
   });
   f.querySelector('input:not([type=hidden]),select,textarea')?.focus();
 }
-function fecharModal(){ document.getElementById('modal-root').innerHTML = ''; }
+function fecharModal(){
+  document.getElementById('modal-root').innerHTML = '';
+  if (ctrPdf.url){ URL.revokeObjectURL(ctrPdf.url); ctrPdf.url = ''; }
+}
 function toast(msg){
   const t = document.createElement('div');
   t.className = 'toast';
@@ -2740,7 +2928,10 @@ function excluirCliente(id){
   if (!cli) return;
   if (db.contracts.some(c => c.clientId === id)) return alert('Este cliente tem contrato (ativo ou já encerrado), então não dá para excluir.');
   const volta = clienteOnlDoCpf(cli.cpf) ? '\n\nEle ainda está no OnLocker, então volta sozinho na próxima sincronização.' : '';
-  if (!confirm(`Excluir o cliente ${cli.nome}?${volta}`)) return;
+  const pdfs = pdfsDoCliente(id);
+  const leva = pdfs.length ? `\n\n${pdfs.length > 1 ? `Os ${pdfs.length} contratos em PDF dele também são excluídos` : 'O contrato em PDF dele também é excluído'}. Isso não tem volta.` : '';
+  if (!confirm(`Excluir o cliente ${cli.nome}?${leva}${volta}`)) return;
+  apagarPdfs(pdfs).catch(e => alert('O cliente saiu, mas não consegui excluir o contrato em PDF: ' + (e?.message || e)));
   db.clients = db.clients.filter(c => c.id !== id);
   salvar();
   ir('clientes');
@@ -2997,7 +3188,8 @@ function carregarExemplo(){
   ir('painel');
 }
 function apagarTudo(){
-  if (prompt('Isso apaga TODOS os clientes, aparelhos, contratos, pagamentos e custos fixos no banco.\nDigite APAGAR para confirmar:') !== 'APAGAR') return;
+  if (prompt('Isso apaga TODOS os clientes, aparelhos, contratos (e os PDFs), pagamentos e custos fixos no banco.\nDigite APAGAR para confirmar:') !== 'APAGAR') return;
+  apagarPdfs(ctrPdf.lista.slice()).catch(e => alert('Não consegui excluir os contratos em PDF: ' + (e?.message || e)));
   db = {...vazio(), settings: db.settings};
   salvar();
   ir('painel');
@@ -3079,6 +3271,7 @@ async function entrar(){
     db = await carregarBanco();
     try { await carregarSyncOnl(); await importarDoOnl(); } catch (_) {}   // se falhar, o resto do site funciona igual
     try { await carregarCadastrados(); } catch (_) {}
+    await carregarPdfs();
     ui.view = 'inicio';
     status('Tudo salvo', 'ok');
     render();
@@ -3126,6 +3319,11 @@ const ACOES = {
   'novo-cliente': () => formCliente(),
   'editar-cliente': ds => formCliente(ds.id),
   'excluir-cliente': ds => excluirCliente(ds.id),
+  'pdf-fixar': ds => escolherPdf(ds.id),
+  'pdf-abrir': ds => abrirPdf(ds.id),
+  'pdf-fora': ds => abrirPdfFora(ds.id),
+  'pdf-baixar': ds => baixarPdf(ds.id),
+  'pdf-excluir': ds => excluirPdf(ds.id),
   'fin-abrir': ds => { ui.finAberto[ds.id] = !ui.finAberto[ds.id]; atualizarFin(); },
   'fin-ver': ds => { ui.finVer[ds.id] = ds.v; atualizarFin(); },
   cobrar: ds => formCobrar(ds.id),

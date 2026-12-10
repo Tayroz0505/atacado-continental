@@ -235,3 +235,38 @@ create policy "dona atualiza a lista" on public.lista_espera for update to authe
 create policy "dona apaga da lista" on public.lista_espera for delete to authenticated using ((select auth.uid()) = '1bc554d6-064d-4516-b2d0-1a64e32d6cd6');
 grant insert on public.lista_espera to anon;
 grant select, insert, update, delete on public.lista_espera to authenticated;
+
+-- ============================================================
+-- Contratos em PDF fixados na tela do cliente (09/12/2026)
+-- Pasta privada: o arquivo só abre com o login da dona da conta.
+-- client_id não tem chave estrangeira de propósito: restaurar um backup não pode apagar os contratos.
+-- ============================================================
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('contratos', 'contratos', false, 20971520, array['application/pdf'])
+on conflict (id) do nothing;
+drop policy if exists "contratos: dono ve" on storage.objects;
+create policy "contratos: dono ve" on storage.objects for select to authenticated
+  using (bucket_id = 'contratos' and (storage.foldername(name))[1] = (select auth.uid())::text);
+drop policy if exists "contratos: dono envia" on storage.objects;
+create policy "contratos: dono envia" on storage.objects for insert to authenticated
+  with check (bucket_id = 'contratos' and (storage.foldername(name))[1] = (select auth.uid())::text);
+drop policy if exists "contratos: dono apaga" on storage.objects;
+create policy "contratos: dono apaga" on storage.objects for delete to authenticated
+  using (bucket_id = 'contratos' and (storage.foldername(name))[1] = (select auth.uid())::text);
+
+create table if not exists public.contract_files (
+  id text primary key,
+  user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  client_id text not null,
+  nome text not null check (char_length(nome) between 1 and 200),
+  caminho text not null unique,
+  tamanho bigint not null default 0 check (tamanho >= 0),
+  created_at timestamptz not null default now()
+);
+create index if not exists contract_files_user_idx on public.contract_files (user_id);
+alter table public.contract_files enable row level security;
+drop policy if exists "dono acessa contratos em pdf" on public.contract_files;
+create policy "dono acessa contratos em pdf" on public.contract_files for all to authenticated
+  using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+revoke all on public.contract_files from anon;
+grant select, insert, update, delete on public.contract_files to authenticated;
