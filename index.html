@@ -76,6 +76,16 @@ h2{font-size:17px;margin:26px 0 12px;font-weight:700;letter-spacing:-.01em}
 .lbl{font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.09em;font-weight:800}
 .vazio{padding:26px;text-align:center;color:var(--mut);background:var(--card);border:1px dashed #333;border-radius:var(--r);margin-bottom:8px}
 .aviso{background:var(--gold-soft);border:1px solid rgba(201,162,39,.3);color:var(--gold2);padding:12px 14px;border-radius:16px;font-size:13px;margin-bottom:14px}
+.sugestao{background:var(--gold-soft);border:1px solid rgba(201,162,39,.3);color:var(--gold2);padding:10px 12px;border-radius:14px;font-size:13px;line-height:1.5}
+.sug-detalhe{color:var(--mut);font-size:12px;margin-top:3px}
+.venc-todos{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:16px}
+.venc-todos > span{color:var(--mut);font-size:13px}
+.venc-dia{width:120px;padding:9px 10px;border:1px solid #2a2a2a;border-radius:12px;background:#0b0b0b;color:var(--txt);font:inherit}
+.venc-dia:focus{outline:none;border-color:var(--gold);box-shadow:0 0 0 4px rgba(201,162,39,.16)}
+.venc-lista{max-height:50vh;overflow:auto;display:flex;flex-direction:column;gap:8px}
+.venc-ct{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 14px;border:1px solid var(--line);border-radius:16px;background:var(--card)}
+.venc-ct .linha-acao{justify-content:flex-end}
+.venc-fin{margin-bottom:12px}
 .info{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px 18px}
 .info>div>span:first-child{display:block;color:var(--mut);font-size:12px;margin-bottom:3px}
 .grid-painel{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:14px;margin-bottom:6px}
@@ -816,11 +826,6 @@ async function sincronizar(){
 }
 
 // ============ Cobrança pelo WhatsApp ============
-function textoMulta(p, data){
-  const dias = diasAte(p.vencimento, data);
-  if (!dias) return 'Sem multa: pagamento até o vencimento.';
-  return `Multa por atraso: ${brl(multaEm(p, data))} (${dias} dia${dias > 1 ? 's' : ''} × ${fmtNum(num(db.settings.multaDiaPct))}% ao dia)`;
-}
 function mensagemCobranca(p, cli, dev, c){
   const nome = (cli?.nome || '').split(' ')[0];
   const aparelho = dev ? nomeAp(dev) : 'aparelho';
@@ -868,9 +873,13 @@ function linhaParcela(p, compacto = false){
   const zap = p.pagoEm ? '' : (foneWhats(cli)
     ? `<button class="btn-s btn-zap" data-act="cobrar" data-id="${p.id}">WhatsApp</button>`
     : `<span class="wa off" title="Cliente sem telefone cadastrado">sem telefone</span>`);
+  // Pagamento com valor diferente do previsto (parcela + multa): mostra a diferença, sem bloquear
+  const falta = p.pagoEm ? r2(num(p.valor) + num(p.multa) - num(p.valorPago)) : 0;
+  if (p.pagoEm && falta > 0) valorCel += `<div style="font-size:12px;color:var(--red2)">faltou ${brl(falta)}</div>`;
+  if (p.pagoEm && falta < 0) valorCel += `<div class="muted" style="font-size:12px">${brl(-falta)} a mais</div>`;
   const acao = p.pagoEm
     ? `<button class="btn-s" data-act="desfazer" data-id="${p.id}">Desfazer</button>`
-    : `<button class="btn-s btn-p" data-act="pagar" data-id="${p.id}">Pagar</button>`;
+    : `<button class="btn-s btn-p" data-act="pagar" data-id="${p.id}">Pagar</button> <button class="btn-s" data-act="venc-parc" data-id="${p.id}">Mudar data</button>`;
   return `<tr>
     <td>${fmtData(p.vencimento)}</td>
     ${compacto ? '' : `<td><span class="lnk" data-act="ir-cliente" data-id="${c?.clientId || ''}">${h(cli?.nome || '—')}</span></td>
@@ -1523,6 +1532,7 @@ function vCliente(){
   ${noOnl ? `<div class="card"><div class="linha-acao" style="justify-content:space-between"><div class="lbl">No OnLocker</div>${badgeProntoOnl(noOnl)}</div><div class="info" style="margin-top:14px">${detalheClienteOnl(noOnl)}</div></div>` : ''}
   <h2>Contratos</h2>
   ${tabelaContratos(cts, 'cliente')}
+  ${htmlVencCliente(cts)}
   <h2>Parcelas</h2>
   ${tabelaParcelas(ps, 'Nenhuma parcela ainda.')}`;
 }
@@ -1892,6 +1902,7 @@ function cardContratoFin(c){
       </div>
     </div>
     ${aberto ? `<div class="fin-parc">
+      ${htmlVencContrato(c, 'dia-fin')}
       <div class="linha-acao" style="margin-bottom:10px">${[['abertas', `Em aberto (${abertas.length})`], ['pagas', `Pagas (${pagasL.length})`], ['todas', `Todas (${ps.length})`]].map(([k, l]) => `<button class="btn-s ${ver === k ? 'btn-p' : ''}" data-act="fin-ver" data-id="${c.id}" data-v="${k}">${l}</button>`).join('')}</div>
       ${tabelaParcelas(lista, ver === 'abertas' ? 'Nenhuma parcela em aberto neste contrato.' : 'Nada aqui.', true)}
     </div>` : ''}`;
@@ -1945,7 +1956,7 @@ function vFinanceiro(){
   const multaTot = r2(atrasadas.reduce((s, p) => s + multaAgora(p), 0));
   if (!FIN_FILTROS[ui.filtro]) ui.filtro = 'ativos';
   return `
-  <div class="bar"><div><h1>Financeiro</h1><div class="sub">Cada cliente com seus contratos. Clique no contrato para ver as parcelas.</div></div></div>
+  <div class="bar"><div><h1>Financeiro</h1><div class="sub">Cada cliente com seus contratos. Clique no contrato para ver as parcelas.</div></div><div class="linha-acao"><button data-act="venc-abrir">Mudar vencimentos</button></div></div>
   <div class="kpis">
     ${kpi('Em aberto', brl(somar(abertas, 'valor')), `${abertas.length} parcela(s) não paga(s)`)}
     ${kpi('Em atraso', brl(somar(atrasadas, 'valor')), `${atrasadas.length} parcela(s) vencida(s)`, atrasadas.length ? 'bad' : 'ok')}
@@ -3093,22 +3104,23 @@ function formPagar(pid){
     `<input type="hidden" name="pid" value="${h(p.id)}">` +
     `<div class="full muted">${h(cli?.nome || '—')} · ${h(dev ? nomeAp(dev) : '—')} · parcela ${p.numero}/${c?.parcelas} · vence em ${fmtData(p.vencimento)} · valor ${brl(p.valor)}</div>` +
     campo('Data do pagamento', 'data', hojeStr, {req: true, type: 'date', attr: 'onchange="recalcPagamento()"'}) +
-    campo('Valor recebido (R$)', 'valor', fmtNum(r2(p.valor + multaEm(p, hojeStr))), {req: true, im: 'decimal'}) +
-    campo('Forma', 'forma', 'Pix', {options: FORMAS.map(f => [f, f])}) +
-    `<div class="full muted" id="info-multa">${h(textoMulta(p, hojeStr))}</div>`;
+    `<div class="f"><label class="f"><span>Valor recebido (R$)</span><input name="valor" type="text" inputmode="decimal" required value="${fmtNum(r2(p.valor + multaEm(p, hojeStr)))}" oninput="atualizarSugestaoPgto()"></label><div id="sugestao-pgto" class="sugestao"></div></div>` +
+    campo('Forma', 'forma', 'Pix', {options: FORMAS.map(f => [f, f])});
   abrirModal('Registrar pagamento', campos, dados => {
     const p2 = db.payments.find(x => x.id === dados.pid);
     if (!p2) return 'Parcela não encontrada.';
     const v = valorBR(dados.valor);
     if (!(v > 0)) return 'Informe o valor recebido.';
-    if (v < p2.valor) return 'Pagamento parcial ainda não é suportado. Registre pelo menos o valor da parcela.';
     if (!dados.data) return 'Informe a data do pagamento.';
+    // Aceita qualquer valor. A sugestão é só uma ajuda; se ficou abaixo, avisa depois de salvar.
     const multa = multaEm(p2, dados.data);
+    const sugestao = r2(num(p2.valor) + multa);
     Object.assign(p2, {pagoEm: dados.data, valorPago: r2(v), multa, forma: dados.forma});
     salvar();
-    toast('Pagamento registrado.');
+    toast(r2(v) < sugestao ? `Pagamento registrado. Ficou ${brl(r2(sugestao - v))} abaixo da sugestão.` : 'Pagamento registrado.');
     return null;
   });
+  atualizarSugestaoPgto();
 }
 function recalcPagamento(){
   const f = document.getElementById('mf');
@@ -3116,7 +3128,193 @@ function recalcPagamento(){
   const p = db.payments.find(x => x.id === f.elements.pid.value);
   if (!p || !f.elements.data.value) return;
   f.elements.valor.value = fmtNum(r2(p.valor + multaEm(p, f.elements.data.value)));
-  document.getElementById('info-multa').textContent = textoMulta(p, f.elements.data.value);
+  atualizarSugestaoPgto();
+}
+// Sugestão do que cobrar (parcela + multa pelos dias de atraso) e comparação com o valor digitado
+function atualizarSugestaoPgto(){
+  const f = document.getElementById('mf'), box = document.getElementById('sugestao-pgto');
+  if (!f || !box) return;
+  const p = db.payments.find(x => x.id === f.elements.pid.value);
+  if (!p) return;
+  const data = f.elements.data.value || hoje();
+  const dias = diasAte(p.vencimento, data), multa = multaEm(p, data);
+  const sugestao = r2(num(p.valor) + multa);
+  const digitado = valorBR(f.elements.valor.value);
+  let situacao = '';
+  if (Number.isFinite(digitado) && digitado > 0){
+    const d = r2(digitado - sugestao);
+    situacao = d === 0 ? 'O valor digitado é igual à sugestão.'
+      : d < 0 ? `Você digitou <b>${brl(-d)}</b> a menos que a sugestão. Pode registrar assim mesmo.`
+      : `Você digitou <b>${brl(d)}</b> a mais que a sugestão. Pode registrar assim mesmo.`;
+  }
+  const conta = dias > 0
+    ? `parcela ${brl(p.valor)} + multa ${brl(multa)} (${dias} dia${dias > 1 ? 's' : ''} de atraso)`
+    : 'sem multa, pagamento até o vencimento';
+  box.innerHTML = `<div>Sugestão a cobrar: <b>${brl(sugestao)}</b></div><div class="sug-detalhe">${h(conta)}</div>${situacao ? `<div class="sug-detalhe">${situacao}</div>` : ''}`;
+}
+
+// ============ Mudar vencimentos ============
+// Só mexe nas parcelas em aberto; as pagas mantêm a data original
+const abertasDo = cid => db.payments.filter(p => p.contractId === cid && !p.pagoEm);
+const diaDe = data => partes(data).d;
+// Mesmo mês da parcela, só troca o dia (se o mês for mais curto, vai para o último dia)
+function ajustarDia(data, dia){
+  const {y, m} = partes(data);
+  return ymd(y, m, Math.min(dia, new Date(y, m, 0).getDate()));
+}
+// Dia de vencimento do contrato = dia da próxima parcela em aberto
+function diaAtualContrato(c){
+  const prox = abertasDo(c.id).sort(porVencimento)[0];
+  return diaDe(prox ? prox.vencimento : c.primeiroVenc);
+}
+// A data de 1º vencimento do contrato acompanha a parcela 1
+function sincronizarPrimeiroVenc(c){
+  const p1 = db.payments.find(p => p.contractId === c.id && p.numero === 1);
+  if (p1) c.primeiroVenc = p1.vencimento;
+}
+// Muda o dia de todas as parcelas em aberto do contrato. Devolve quantas mudaram.
+function mudarDiaContrato(cid, dia){
+  const c = contratoDe(cid);
+  if (!c) return 0;
+  const ab = abertasDo(cid);
+  for (const p of ab) p.vencimento = ajustarDia(p.vencimento, dia);
+  sincronizarPrimeiroVenc(c);
+  return ab.length;
+}
+function mudarDiaTodos(dia){
+  let n = 0;
+  for (const c of db.contracts.filter(x => x.status === 'ativo')) n += mudarDiaContrato(c.id, dia);
+  return n;
+}
+function diaDoCampo(id){
+  const v = Number(document.getElementById(id)?.value);
+  return Number.isInteger(v) && v >= 1 && v <= 31 ? v : null;
+}
+function aplicarDiaContrato(cid, campoId){
+  const dia = diaDoCampo(campoId), c = contratoDe(cid);
+  if (!dia) return toast('Escolha um dia entre 1 e 31.');
+  const n = c ? abertasDo(cid).length : 0;
+  if (!n) return toast('Este contrato não tem parcelas em aberto.');
+  if (!confirm(`Mudar para o dia ${dia} as ${n} parcela(s) em aberto de ${clienteDe(c.clientId)?.nome || 'este cliente'}? As parcelas já pagas não mudam.`)) return;
+  mudarDiaContrato(cid, dia);
+  salvar();
+  render();
+  if (document.querySelector('.venc-modal')) abrirVencimentos();
+  toast(`${n} parcela(s) passaram para o dia ${dia}.`);
+}
+function aplicarDiaTodos(campoId){
+  const dia = diaDoCampo(campoId);
+  if (!dia) return toast('Escolha um dia entre 1 e 31.');
+  const alvo = db.contracts.filter(c => c.status === 'ativo' && abertasDo(c.id).length);
+  if (!alvo.length) return toast('Nenhum contrato ativo com parcela em aberto.');
+  const n = alvo.reduce((s, c) => s + abertasDo(c.id).length, 0);
+  if (!confirm(`Mudar para o dia ${dia} as ${n} parcela(s) em aberto de ${alvo.length} contrato(s) ativo(s)? As parcelas já pagas não mudam.`)) return;
+  mudarDiaTodos(dia);
+  salvar();
+  render();
+  if (document.querySelector('.venc-modal')) abrirVencimentos();
+  toast(`${n} parcela(s) de ${alvo.length} contrato(s) passaram para o dia ${dia}.`);
+}
+// Tela com todos os contratos ativos: um dia para todos, ou um contrato de cada vez
+function abrirVencimentos(){
+  const alvo = db.contracts.filter(c => c.status === 'ativo' && abertasDo(c.id).length)
+    .sort((a, b) => String(clienteDe(a.clientId)?.nome || '').localeCompare(String(clienteDe(b.clientId)?.nome || ''), 'pt-BR'));
+  const linhas = alvo.map(c => {
+    const cli = clienteDe(c.clientId), dev = aparelhoDe(c.deviceId);
+    const ab = abertasDo(c.id).sort(porVencimento);
+    return `<div class="venc-row">
+      <div><b>${h(cli?.nome || '—')}</b><div class="muted" style="font-size:12px;margin-top:2px">${h(dev ? nomeAp(dev) : '—')} · próxima ${fmtData(ab[0].vencimento)} · ${ab.length} em aberto</div></div>
+      <div class="linha-acao"><span class="muted">dia ${diaAtualContrato(c)}</span>
+        <input type="number" min="1" max="31" id="dia-lista-${c.id}" class="venc-dia" placeholder="novo dia">
+        <button class="btn-s btn-p" data-act="venc-dia-contrato" data-id="${c.id}" data-campo="dia-lista-${c.id}">Mudar</button></div>
+    </div>`;
+  }).join('');
+  document.getElementById('modal-root').innerHTML = `<div class="over" id="over"><div class="modal venc-modal">
+    <h3>Mudar vencimentos</h3>
+    <div class="aviso">Só as parcelas em aberto mudam; as já pagas ficam com a data original. Cada parcela continua no mesmo mês, só muda o dia.</div>
+    <div class="venc-todos">
+      <span>Dia para todos os contratos ativos:</span>
+      <input type="number" min="1" max="31" id="dia-todos" class="venc-dia" placeholder="novo dia">
+      <button class="btn-p" data-act="venc-dia-todos" data-campo="dia-todos">Aplicar a todos</button>
+    </div>
+    <div class="venc-lista">${linhas || '<div class="vazio">Nenhum contrato ativo com parcela em aberto.</div>'}</div>
+    <div class="acoes"><button type="button" data-act="fechar">Fechar</button></div>
+  </div></div>`;
+}
+// Uma parcela: muda só ela, ou ela e as outras em aberto do contrato (mesmo dia)
+function abrirVencParcela(pid){
+  const p = db.payments.find(x => x.id === pid);
+  if (!p || p.pagoEm) return;
+  const c = contratoDe(p.contractId), cli = clienteDe(c?.clientId), dev = aparelhoDe(c?.deviceId);
+  const outras = abertasDo(p.contractId).length - 1;
+  document.getElementById('modal-root').innerHTML = `<div class="over" id="over"><div class="modal venc-modal">
+    <h3>Mudar vencimento</h3>
+    <div class="muted">${h(cli?.nome || '—')} · ${h(dev ? nomeAp(dev) : '—')} · parcela ${p.numero}/${c?.parcelas} · vence em ${fmtData(p.vencimento)}</div>
+    <div class="form" style="margin-top:16px"><label class="f"><span>Novo vencimento desta parcela</span><input type="date" id="venc-nova" data-pid="${h(p.id)}" value="${h(p.vencimento)}" oninput="sugerirVenc()"></label></div>
+    <div class="aviso" id="venc-sugestao" style="margin-top:14px"></div>
+    <div class="erro" id="merr"></div>
+    <div class="acoes">
+      <button type="button" data-act="fechar">Cancelar</button>
+      <button type="button" data-act="venc-so-uma" data-id="${h(p.id)}">Mudar só esta</button>
+      ${outras > 0 ? `<button class="btn-p" type="button" data-act="venc-todas" data-id="${h(p.id)}">Mudar todas as em aberto</button>` : ''}
+    </div>
+  </div></div>`;
+  sugerirVenc();
+}
+function sugerirVenc(){
+  const el = document.getElementById('venc-nova'), box = document.getElementById('venc-sugestao');
+  if (!el || !box) return;
+  const p = db.payments.find(x => x.id === el.dataset.pid);
+  if (!p || !el.value){ box.textContent = 'Escolha uma data.'; return; }
+  const outras = abertasDo(p.contractId).length - 1;
+  const multa = multaEm({...p, vencimento: el.value}, hoje());
+  const linhas = [multa > 0 ? `Com esta data, a multa desta parcela hoje é ${brl(multa)}.` : 'Com esta data, esta parcela não tem multa hoje.'];
+  linhas.push(outras > 0
+    ? `Este contrato tem mais ${outras} parcela(s) em aberto. "Mudar todas as em aberto" põe todas no dia ${diaDe(el.value)}, cada uma no seu mês.`
+    : 'Este contrato não tem outras parcelas em aberto.');
+  box.innerHTML = linhas.map(l => `<div>${h(l)}</div>`).join('');
+}
+function mudarVencParcela(pid, novaData, todas){
+  const p = db.payments.find(x => x.id === pid);
+  if (!p) return 'Parcela não encontrada.';
+  if (p.pagoEm) return 'Essa parcela já foi paga.';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(novaData)) return 'Escolha uma data válida.';
+  // "Mudar só esta": a data escolhida. "Mudar todas": todas as em aberto ficam com o mesmo dia, cada uma no seu mês.
+  if (todas){
+    const dia = diaDe(novaData);
+    for (const x of abertasDo(p.contractId)) x.vencimento = ajustarDia(x.vencimento, dia);
+  } else {
+    p.vencimento = novaData;
+  }
+  const c = contratoDe(p.contractId);
+  if (c) sincronizarPrimeiroVenc(c);
+  return null;
+}
+function salvarVenc(pid, todas){
+  const el = document.getElementById('venc-nova');
+  const erro = mudarVencParcela(pid, el?.value || '', todas);
+  if (erro){ document.getElementById('merr').textContent = erro; return; }
+  fecharModal();
+  salvar();
+  render();
+  toast(todas ? 'Vencimentos das parcelas em aberto atualizados.' : 'Vencimento da parcela atualizado.');
+}
+// Bloco de um contrato para mudar o dia de todas as parcelas em aberto
+function htmlVencContrato(c, prefixo){
+  if (c.status !== 'ativo') return '';
+  const n = abertasDo(c.id).length;
+  if (!n) return '';
+  const dev = aparelhoDe(c.deviceId), campoId = `${prefixo}-${c.id}`;
+  return `<div class="venc-ct venc-fin">
+    <div><b>${h(dev ? nomeAp(dev) : 'Aparelho apagado')}</b><div class="muted" style="font-size:12px;margin-top:2px">vence todo dia ${diaAtualContrato(c)} · ${n} parcela(s) em aberto</div></div>
+    <div class="linha-acao"><input type="number" min="1" max="31" id="${campoId}" class="venc-dia" placeholder="novo dia" aria-label="Novo dia de vencimento">
+      <button class="btn-s btn-p" data-act="venc-dia-contrato" data-id="${c.id}" data-campo="${campoId}">Mudar vencimento de todas as parcelas em aberto</button></div>
+  </div>`;
+}
+// Na página do cliente: um bloco por contrato ativo com parcela em aberto
+function htmlVencCliente(cts){
+  const blocos = cts.map(c => htmlVencContrato(c, 'dia-cli')).join('');
+  return blocos ? `<h2>Mudar vencimentos</h2><div class="muted" style="font-size:12px;margin-bottom:10px">Só as parcelas em aberto mudam. Para uma parcela só, use "Mudar data" na tabela abaixo.</div>${blocos}` : '';
 }
 function desfazerPagamento(pid){
   const p = db.payments.find(x => x.id === pid);
@@ -3329,6 +3527,12 @@ const ACOES = {
   'pdf-excluir': ds => excluirPdf(ds.id),
   'fin-abrir': ds => { ui.finAberto[ds.id] = !ui.finAberto[ds.id]; atualizarFin(); },
   'fin-ver': ds => { ui.finVer[ds.id] = ds.v; atualizarFin(); },
+  'venc-abrir': () => abrirVencimentos(),
+  'venc-parc': ds => abrirVencParcela(ds.id),
+  'venc-so-uma': ds => salvarVenc(ds.id, false),
+  'venc-todas': ds => salvarVenc(ds.id, true),
+  'venc-dia-contrato': ds => aplicarDiaContrato(ds.id, ds.campo),
+  'venc-dia-todos': ds => aplicarDiaTodos(ds.campo),
   cobrar: ds => formCobrar(ds.id),
   'cob-abrir': ds => cobAbrir(ds),
   'cob-copiar': () => cobCopiar(),
