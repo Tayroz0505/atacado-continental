@@ -472,7 +472,7 @@ const SUPABASE_URL = 'https://mgqsdhwzuwelavptfnyw.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_koeQ9AdywVIT_Y3_SGPKmQ_cMJyEPvF';
 
 // ============ Constantes ============
-const TABELAS = ['devices', 'clients', 'maintenances', 'contracts', 'payments', 'costs'];
+const TABELAS = ['devices', 'clients', 'maintenances', 'contracts', 'payments', 'costs', 'extras'];
 const DEFAULTS = {nomeLoja: 'Atacado Continental', pix: '', impostoPct: 0.75, multaDiaPct: 5, regua: {12: 5.5, 24: 6, 36: 6.5, 48: 7}, linksModelo: {}, imagemCobranca: ''};
 const PRAZOS = [12, 24, 36, 48];
 const FORMAS = ['Pix', 'Dinheiro', 'Cartão', 'Boleto', 'Transferência', 'Outra'];
@@ -692,7 +692,7 @@ function marcarPagas(base, contractId, n){
 
 // ============ Dados de exemplo ============
 function exemplo(){
-  const d = {devices: [], maintenances: [], clients: [], contracts: [], payments: [], costs: []};
+  const d = {devices: [], maintenances: [], clients: [], contracts: [], payments: [], costs: [], extras: []};
   const aparelho = (modelo, capacidade, cor, imei, compra, dataCompra, extra = {}) => {
     const x = {id: uid(), modelo, capacidade, cor, imei, custoCompra: compra, dataCompra, fornecedor: 'Fornecedor exemplo', status: 'estoque', obs: '', vendaValor: 0, vendaData: '', ...extra};
     d.devices.push(x); return x;
@@ -729,7 +729,7 @@ function exemplo(){
 // ============ Conversão para o banco ============
 const snake = s => s.replace(/[A-Z]/g, m => '_' + m.toLowerCase());
 const camel = s => s.replace(/_([a-z0-9])/g, (_, c) => c.toUpperCase());
-const COLS_DATA = new Set(['data_compra', 'venda_data', 'data', 'inicio', 'primeiro_venc', 'encerrado_em', 'vencimento', 'pago_em', 'fim']);
+const COLS_DATA = new Set(['data_compra', 'venda_data', 'data', 'inicio', 'primeiro_venc', 'encerrado_em', 'vencimento', 'pago_em', 'fim', 'cobrar_em', 'recebido_em']);
 function paraLinha(obj){
   const o = {};
   for (const k of Object.keys(obj)){
@@ -748,7 +748,7 @@ function deLinha(row){
   }
   return o;
 }
-function vazio(){ return {devices: [], maintenances: [], clients: [], contracts: [], payments: [], costs: []}; }
+function vazio(){ return {devices: [], maintenances: [], clients: [], contracts: [], payments: [], costs: [], extras: []}; }
 function normalizarSettings(s){ return {...clone(DEFAULTS), ...s, regua: {...DEFAULTS.regua, ...(s.regua || {})}, linksModelo: (s.linksModelo && typeof s.linksModelo === 'object') ? {...s.linksModelo} : {}, imagemCobranca: s.imagemCobranca || ''}; }
 function normalizar(d){
   const v = vazio();
@@ -1140,6 +1140,7 @@ function vInicio(){
     </div>
   </section>
 
+  ${blocoExtras()}
   <div class="simbar">
     <div class="sb-txt" id="sb-txt">Digite o custo do aparelho para começar</div>
     <div class="linha-acao">
@@ -1861,6 +1862,88 @@ function apagarCusto(id){
   salvar(); render();
 }
 
+// ============ Cobranças extras: lembrete de outros clientes (fora do aluguel) ============
+// NÃO entra em balanço, lucro, Painel ou qualquer total: só lista o que cobrar e quando.
+const extraDe = id => db.extras.find(x => x.id === id);
+const extrasAtivos = () => db.extras.filter(x => !x.recebidoEm).sort((a, b) => (a.cobrarEm || '9999').localeCompare(b.cobrarEm || '9999') || a.nome.localeCompare(b.nome, 'pt-BR'));
+function situacaoExtra(x){
+  if (!x.cobrarEm) return '<span class="badge b-aberto">Sem data</span>';
+  const dias = diasEntre(x.cobrarEm, hoje());   // > 0: a data já passou
+  if (dias > 0) return `<span class="badge b-vermelho">Atrasada ${dias} dia${dias > 1 ? 's' : ''}</span>`;
+  if (dias === 0) return '<span class="badge b-aberto">Cobrar hoje</span>';
+  return `<span class="badge b-verde">Cobrar em ${-dias} dia${-dias > 1 ? 's' : ''}</span>`;
+}
+function tabelaExtras(lista){
+  return `<div class="tabela-wrap"><table>
+    <thead><tr><th>Cliente</th><th>WhatsApp</th><th>O que é</th><th class="num">Valor</th><th>Cobrar em</th><th>Situação</th><th></th></tr></thead>
+    <tbody>${lista.map(x => {
+      const fone = foneWhats({telefone: x.whatsapp});
+      const zap = fone ? `<a href="https://wa.me/${fone}" target="_blank" rel="noopener">${h(x.whatsapp)}</a>` : (x.whatsapp ? h(x.whatsapp) : '<span class="muted">—</span>');
+      return `<tr>
+        <td><b>${h(x.nome)}</b></td>
+        <td style="white-space:nowrap">${zap}</td>
+        <td>${h(x.motivo || '—')}</td>
+        <td class="num">${brl(x.valor)}</td>
+        <td style="white-space:nowrap">${fmtData(x.cobrarEm)}</td>
+        <td>${situacaoExtra(x)}</td>
+        <td><div class="linha-acao" style="flex-wrap:nowrap">
+          <button class="btn-s" data-act="extra-recebido" data-id="${x.id}">Recebido</button>
+          <button class="btn-s" data-act="extra-editar" data-id="${x.id}">Editar</button>
+          <button class="btn-s btn-d" data-act="extra-apagar" data-id="${x.id}">Apagar</button>
+        </div></td>
+      </tr>`;
+    }).join('')}</tbody></table></div>`;
+}
+function blocoExtras(){
+  const lista = extrasAtivos();
+  return `
+  <div class="bar" style="margin:14px 0 8px"><div><h2 style="margin:0">Cobranças extras</h2><div class="sub">Clientes de outras coisas, fora do aluguel de iPhone.${lista.length ? ` Total a cobrar: <b>${brl(somar(lista, 'valor'))}</b> (${lista.length} cliente${lista.length > 1 ? 's' : ''}).` : ''}</div></div>
+    <div class="linha-acao"><button class="btn-p" data-act="extra-novo">+ Nova cobrança extra</button></div></div>
+  ${lista.length ? tabelaExtras(lista) : '<div class="vazio">Nenhuma cobrança extra anotada.</div>'}
+  <div class="muted" style="font-size:12px;margin:6px 0 4px">Esta lista é só um lembrete. Não entra no balanço, no lucro nem em nenhum total do sistema.</div>`;
+}
+function formExtra(id){
+  const editando = !!id;
+  const x = editando ? extraDe(id) : {nome: '', whatsapp: '', valor: '', cobrarEm: hoje(), motivo: ''};
+  if (!x) return;
+  const campos =
+    campo('Nome do cliente', 'nome', x.nome, {req: true, full: true, ph: 'Ex.: Carlos Souza'}) +
+    campo('WhatsApp', 'whatsapp', x.whatsapp, {ph: '(49) 99999-9999', im: 'tel'}) +
+    campo('Valor a cobrar (R$)', 'valor', dinheiroInput(x.valor), {req: true, im: 'decimal', ph: '0,00'}) +
+    campo('Cobrar em', 'cobrarEm', x.cobrarEm || hoje(), {req: true, type: 'date'}) +
+    campo('O que é a cobrança (opcional)', 'motivo', x.motivo || '', {full: true, ph: 'Ex.: Conserto de celular Android'});
+  abrirModal(editando ? 'Editar cobrança extra' : 'Nova cobrança extra', campos, dados => {
+    const nome = String(dados.nome || '').trim();
+    if (!nome) return 'Escreva o nome do cliente.';
+    const whatsapp = String(dados.whatsapp || '').trim();
+    if (whatsapp && !/^(55)?\d{10,11}$/.test(whatsapp.replace(/\D/g, ''))) return 'O WhatsApp precisa ter DDD e número. Ex.: (49) 99999-9999.';
+    const valor = valorBR(dados.valor);
+    if (!(valor > 0)) return 'Informe o valor a cobrar. Use só números, como 150,00.';
+    if (!dados.cobrarEm) return 'Informe a data de cobrança.';
+    const reg = {nome, whatsapp, valor: r2(valor), cobrarEm: dados.cobrarEm, motivo: String(dados.motivo || '').trim()};
+    if (editando) Object.assign(x, reg);
+    else db.extras.push({id: uid(), recebidoEm: '', ...reg});
+    salvar();
+    toast(editando ? 'Cobrança atualizada.' : `${nome} anotado para cobrar.`);
+    return null;
+  });
+}
+function extraRecebido(id){
+  const x = extraDe(id);
+  if (!x) return;
+  if (!confirm(`Marcar "${x.nome}" como recebido? Ele sai da lista de cobranças. Não mexe em nenhum balanço.`)) return;
+  x.recebidoEm = hoje();
+  salvar(); render();
+  toast(`${x.nome}: recebido.`);
+}
+function apagarExtra(id){
+  const x = extraDe(id);
+  if (!x) return;
+  if (!confirm(`Apagar a cobrança de "${x.nome}"? Não tem como desfazer.`)) return;
+  db.extras = db.extras.filter(e => e.id !== id);
+  salvar(); render();
+}
+
 // ============ Financeiro: cada cliente com seus contratos ============
 const FIN_FILTROS = {ativos: 'Contratos ativos', atraso: 'Com atraso', encerrados: 'Encerrados', todos: 'Todos'};
 const parcelasDo = c => db.payments.filter(p => p.contractId === c.id).sort(porVencimento);
@@ -1963,6 +2046,7 @@ function vFinanceiro(){
     ${kpi('Multa a cobrar', brl(multaTot), `total a cobrar hoje: ${brl(r2(somar(atrasadas, 'valor') + multaTot))}`, multaTot ? 'warn' : '')}
     ${kpi('Recebido em ' + nomeMes(T), brl(somar(pagas.filter(p => p.pagoEm.slice(0, 7) === mes), 'valorPago')), 'pagamentos do mês')}
   </div>
+  ${blocoExtras()}
   <div class="fin-filtros">
     <div class="linha-acao">${Object.entries(FIN_FILTROS).map(([k, l]) => `<button class="${ui.filtro === k ? 'btn-p' : ''}" data-act="filtro" data-v="${k}">${l}<span class="n">${contratosFiltro(k).length}</span></button>`).join('')}</div>
     <input id="fin-busca" class="busca" type="search" placeholder="Buscar cliente, CPF ou iPhone" value="${h(ui.finBusca)}" autocomplete="off">
@@ -3389,7 +3473,7 @@ function carregarExemplo(){
   ir('painel');
 }
 function apagarTudo(){
-  if (prompt('Isso apaga TODOS os clientes, aparelhos, contratos (e os PDFs), pagamentos e custos fixos no banco.\nDigite APAGAR para confirmar:') !== 'APAGAR') return;
+  if (prompt('Isso apaga TODOS os clientes, aparelhos, contratos (e os PDFs), pagamentos, custos fixos e cobranças extras no banco.\nDigite APAGAR para confirmar:') !== 'APAGAR') return;
   apagarPdfs(ctrPdf.lista.slice()).catch(e => alert('Não consegui excluir os contratos em PDF: ' + (e?.message || e)));
   db = {...vazio(), settings: db.settings};
   salvar();
@@ -3546,6 +3630,10 @@ const ACOES = {
   'custo-parar': ds => pararCusto(ds.id),
   'custo-reativar': ds => reativarCusto(ds.id),
   'custo-apagar': ds => apagarCusto(ds.id),
+  'extra-novo': () => formExtra(),
+  'extra-editar': ds => formExtra(ds.id),
+  'extra-recebido': ds => extraRecebido(ds.id),
+  'extra-apagar': ds => apagarExtra(ds.id),
   'novo-contrato': ds => formContrato(ds.cliente || '', ds.aparelho || '', Number(ds.prazo) || 12),
   'alug-plano': ds => alugEscolherPlano(Number(ds.v)),
   'encerrar-contrato': ds => encerrarContrato(ds.id),
