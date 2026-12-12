@@ -270,3 +270,25 @@ create policy "dono acessa contratos em pdf" on public.contract_files for all to
   using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 revoke all on public.contract_files from anon;
 grant select, insert, update, delete on public.contract_files to authenticated;
+
+-- ============================================================
+-- Cobranças extras (12/12/2026)
+-- Lembrete de cobranças de outros clientes (fora do aluguel de iPhone).
+-- NÃO entra em balanço, lucro ou totais do sistema.
+-- ============================================================
+create table if not exists public.extras (
+  id text primary key,
+  user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  nome text not null check (char_length(btrim(nome)) between 1 and 120),
+  whatsapp text not null default '' check (char_length(whatsapp) <= 30),
+  valor numeric(12,2) not null default 0 check (valor >= 0),
+  cobrar_em date,
+  motivo text not null default '' check (char_length(motivo) <= 200),
+  recebido_em date,
+  created_at timestamptz not null default now()
+);
+create index if not exists extras_user_idx on public.extras(user_id);
+alter table public.extras enable row level security;
+drop policy if exists "dono acessa cobrancas extras" on public.extras;
+create policy "dono acessa cobrancas extras" on public.extras for all to authenticated
+  using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
