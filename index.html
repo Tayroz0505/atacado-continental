@@ -298,6 +298,11 @@ tr.sel td{background:rgba(201,162,39,.12)}
 .onl-item .info{padding:2px 16px 16px;font-size:14px}
 .onl-item .info>div,.card.info>div{min-width:0;overflow-wrap:anywhere}
 .aviso.com-acao{display:flex;flex-direction:column;gap:10px}
+.precos-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;margin-top:12px}
+.preco-card{margin-bottom:0;cursor:pointer}
+.preco-nome{margin:4px 0 10px;font-size:17px}
+.preco-12{font-size:22px;font-weight:800;letter-spacing:-.01em}
+.preco-outros{font-size:12px;margin-top:8px;line-height:1.6}
 .json{background:#0b0b0b;border:1px solid var(--line);border-radius:16px;padding:16px;color:var(--gold2);font-size:12px;overflow:auto;max-height:360px;white-space:pre-wrap;word-break:break-word;margin:0}
 
 /* ===== Responsivo ===== */
@@ -1494,55 +1499,56 @@ function vPrecosSite(){
   if (ps.erro) return avisoVermelho(`<b>Não consegui ler os preços:</b> ${h(ps.erro)}`);
   if (!ps.linhas.length) return '<div class="vazio">Nenhum iPhone com preço cadastrado.</div>';
   return `
-  <div class="card"><div class="muted" style="font-size:13px">Digite o valor do plano de 12 meses. Os de 24, 36 e 48 meses recebem a sugestão, que você pode mudar. Depois clique em <b>Publicar no site</b>: os clientes veem os novos valores na próxima vez que abrirem o site de iPhones.</div></div>
-  <div class="tabela-wrap"><table class="tab-precos">
-    <thead><tr><th>iPhone</th>${PRECOS_PRAZOS.map(p => `<th class="num">${p} meses</th>`).join('')}</tr></thead>
-    <tbody>${ps.linhas.map((l, i) => `<tr>
-      <td><b>${h(l.nome)}</b></td>
-      ${l.valores.map((v, k) => `<td class="num"><input class="preco-in" inputmode="decimal" data-i="${i}" data-k="${k}" value="${h(dinheiroInput(v))}" placeholder="0,00" ${k === 0 ? 'oninput="precoDo12(this)"' : 'oninput="precoEditado(this)"'}></td>`).join('')}
-    </tr>`).join('')}</tbody></table></div>
-  <div class="linha-acao" style="justify-content:flex-end;margin-top:12px">
-    <button class="btn-p" data-act="precos-publicar">Publicar no site</button>
-  </div>`;
+  <div class="card"><div class="muted" style="font-size:13px">Clique em um iPhone para mudar os preços. Na tela dele, digite a parcela de 12 meses: os outros planos já vêm sugeridos. Cada iPhone é publicado separadamente.</div></div>
+  <div class="precos-grid">${ps.linhas.map(l => `
+    <div class="card preco-card" data-act="preco-abrir" data-id="${h(l.modelo_id)}">
+      <div class="muted" style="font-size:12px">iPhone</div>
+      <h2 class="preco-nome">${h(l.nome)}</h2>
+      <div class="preco-12">${brl(l.valores[0])}<span class="muted" style="font-size:12px"> / 12 meses</span></div>
+      <div class="muted preco-outros">24 meses: ${brl(l.valores[1])} · 36: ${brl(l.valores[2])} · 48: ${brl(l.valores[3])}</div>
+      <div class="linha-acao" style="margin-top:14px"><button class="btn-s">Mudar preços</button></div>
+    </div>`).join('')}</div>`;
 }
-// Mudou o valor de 12 meses: recalcula as sugestões dos planos que ainda não foram digitados à mão
-function precoDo12(el){
-  const l = cad.precos.linhas[Number(el.dataset.i)];
+// Tela de um iPhone: digita-se o 12 meses; os outros planos vêm sugeridos e podem ser mudados à mão
+function abrirPrecoSite(id){
+  const l = cad.precos.linhas.find(x => x.modelo_id === id);
+  if (!l) return;
+  cad.precoAberto = id;
+  const campos =
+    `<div class="sec">${h(l.nome)}</div>` +
+    campo('Parcela de 12 meses (R$)', 'p12', dinheiroInput(l.valores[0]), {req: true, im: 'decimal', full: true, attr: 'oninput="precoModal12(this)"'}) +
+    campo('24 meses (R$)', 'p24', dinheiroInput(l.valores[1]), {req: true, im: 'decimal', attr: 'oninput="precoModalEditado(this)"'}) +
+    campo('36 meses (R$)', 'p36', dinheiroInput(l.valores[2]), {req: true, im: 'decimal', attr: 'oninput="precoModalEditado(this)"'}) +
+    campo('48 meses (R$)', 'p48', dinheiroInput(l.valores[3]), {req: true, im: 'decimal', attr: 'oninput="precoModalEditado(this)"'}) +
+    '<div class="f full muted" style="font-size:12px">Os planos de 24, 36 e 48 meses são sugeridos a partir do de 12. Se você mudar um deles à mão, ele deixa de mudar sozinho. Ao salvar, os preços deste iPhone vão para o site.</div>';
+  abrirModal(`Preços do ${l.nome}`, campos, dados => publicarPrecoSite(id, dados));
+}
+// Mudou a parcela de 12 meses: recalcula os planos que ainda não foram mexidos à mão
+function precoModal12(el){
+  const l = cad.precos.linhas.find(x => x.modelo_id === cad.precoAberto);
   const p12 = valorBR(el.value);
   if (!l || !(p12 > 0)) return;
-  l.valores[0] = r2(p12);
   [1, 2, 3].forEach(k => {
-    if (l.manual[k - 1]) return;
-    l.valores[k] = sugerirPreco(l.valores[0], l.razoes[k - 1]);
-    const campo = document.querySelector(`.preco-in[data-i="${el.dataset.i}"][data-k="${k}"]`);
-    if (campo) campo.value = dinheiroInput(l.valores[k]);
+    const input = document.querySelector(`#mf input[name="p${PRECOS_PRAZOS[k]}"]`);
+    if (!input || input.dataset.manual === '1') return;
+    input.value = dinheiroInput(sugerirPreco(r2(p12), l.razoes[k - 1]));
   });
 }
-function precoEditado(el){
-  const l = cad.precos.linhas[Number(el.dataset.i)], k = Number(el.dataset.k);
-  if (!l) return;
-  l.manual[k - 1] = true;
-  const v = valorBR(el.value);
-  if (v > 0) l.valores[k] = r2(v);
-}
-async function publicarPrecosSite(){
-  const ps = cad.precos;
-  // Lê o que está na tela: é isso que vai para o site
-  const novos = ps.linhas.map((l, i) => ({l, v: [0, 1, 2, 3].map(k => {
-    const el = document.querySelector(`.preco-in[data-i="${i}"][data-k="${k}"]`);
-    return el ? r2(valorBR(el.value)) : NaN;
-  })}));
-  const ruim = novos.find(({v}) => v.some(x => !(x > 0)));
-  if (ruim) return toast(`Confira os valores de ${ruim.l.nome}. Todos os planos precisam de um valor maior que zero.`);
-  if (!confirm('Publicar estes preços no site de iPhones? Os clientes veem os novos valores na próxima vez que abrirem o site.')) return;
-  const botao = document.querySelector('[data-act="precos-publicar"]');
-  if (botao){ botao.disabled = true; botao.textContent = 'Publicando…'; }
-  const agora = new Date().toISOString();
-  const linhas = novos.map(({l, v}) => ({modelo_id: l.modelo_id, nome: l.nome, ordem: l.ordem, p12: v[0], p24: v[1], p36: v[2], p48: v[3], atualizado_em: agora}));
-  const {error} = await sb.from('precos_site').upsert(linhas, {onConflict: 'modelo_id'});
-  if (error){ toast('Não consegui publicar: ' + error.message); if (botao){ botao.disabled = false; botao.textContent = 'Publicar no site'; } return; }
-  toast('Preços publicados no site.');
-  await carregarPrecosSite();
+function precoModalEditado(el){ el.dataset.manual = '1'; }
+// Salvar nesta tela: publica só este iPhone
+function publicarPrecoSite(id, dados){
+  const l = cad.precos.linhas.find(x => x.modelo_id === id);
+  if (!l) return 'Não achei esse iPhone. Feche a tela e abra de novo.';
+  const v = [dados.p12, dados.p24, dados.p36, dados.p48].map(x => r2(valorBR(x)));
+  if (v.some(x => !(x > 0))) return 'Todos os planos precisam de um valor maior que zero.';
+  if (!confirm(`Publicar os preços do ${l.nome} no site? Os clientes veem os novos valores na próxima vez que abrirem o site.`)) return 'Nada foi publicado.';
+  const linha = {modelo_id: l.modelo_id, nome: l.nome, ordem: l.ordem, p12: v[0], p24: v[1], p36: v[2], p48: v[3], atualizado_em: new Date().toISOString()};
+  sb.from('precos_site').upsert(linha, {onConflict: 'modelo_id'}).then(({error}) => {
+    if (error) return toast('Não consegui publicar: ' + error.message);
+    toast(`Preços do ${l.nome} publicados no site.`);
+    carregarPrecosSite();
+  });
+  return null;
 }
 async function mudarStatusCad(id, status){
   const x = cadDe(id);
@@ -3673,7 +3679,7 @@ const ACOES = {
   'cad-atualizar': () => atualizarCadastrados(),
   'cad-filtro': ds => { cad.filtro = ds.v; render(); },
   'cad-aba': ds => { cad.aba = ds.v; if (ds.v === 'precos'){ cad.precos.carregado = false; render(); carregarPrecosSite(); } else render(); },
-  'precos-publicar': () => publicarPrecosSite(),
+  'preco-abrir': ds => abrirPrecoSite(ds.id),
   'cad-cliente': ds => cadParaCliente(ds.id),
   'cad-apagar': ds => apagarCad(ds.id),
   'novo-aparelho': () => formAparelho(),
