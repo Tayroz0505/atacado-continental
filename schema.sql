@@ -292,3 +292,48 @@ alter table public.extras enable row level security;
 drop policy if exists "dono acessa cobrancas extras" on public.extras;
 create policy "dono acessa cobrancas extras" on public.extras for all to authenticated
   using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+
+-- ============================================================
+-- Preços do site de iPhones (12/12/2026)
+-- O painel (Cadastrados > Editar preços do site) grava; o site lê.
+-- Leitura pública (o site não tem login); gravação só pela dona da conta.
+-- ============================================================
+create table if not exists public.precos_site (
+  modelo_id text primary key check (char_length(modelo_id) between 3 and 60),
+  nome text not null check (char_length(nome) between 2 and 60),
+  ordem int not null default 0,
+  p12 numeric(10,2) not null check (p12 > 0),
+  p24 numeric(10,2) not null check (p24 > 0),
+  p36 numeric(10,2) not null check (p36 > 0),
+  p48 numeric(10,2) not null check (p48 > 0),
+  atualizado_em timestamptz not null default now()
+);
+alter table public.precos_site enable row level security;
+drop policy if exists "site le os precos" on public.precos_site;
+create policy "site le os precos" on public.precos_site for select to anon, authenticated using (true);
+drop policy if exists "dona grava precos" on public.precos_site;
+create policy "dona grava precos" on public.precos_site for insert to authenticated
+  with check ((select auth.uid()) = '1bc554d6-064d-4516-b2d0-1a64e32d6cd6');
+drop policy if exists "dona atualiza precos" on public.precos_site;
+create policy "dona atualiza precos" on public.precos_site for update to authenticated
+  using ((select auth.uid()) = '1bc554d6-064d-4516-b2d0-1a64e32d6cd6')
+  with check ((select auth.uid()) = '1bc554d6-064d-4516-b2d0-1a64e32d6cd6');
+drop policy if exists "dona apaga precos" on public.precos_site;
+create policy "dona apaga precos" on public.precos_site for delete to authenticated
+  using ((select auth.uid()) = '1bc554d6-064d-4516-b2d0-1a64e32d6cd6');
+grant select on public.precos_site to anon;
+grant select, insert, update, delete on public.precos_site to authenticated;
+-- Preços iniciais (os mesmos que estavam no código do site)
+insert into public.precos_site (modelo_id, nome, ordem, p12, p24, p36, p48) values
+  ('iphone-17-pro-max', 'iPhone 17 Pro Max', 0, 689.90, 639.90, 559.90, 539.90),
+  ('iphone-17-pro', 'iPhone 17 Pro', 1, 639.90, 599.90, 519.90, 499.90),
+  ('iphone-16-pro-max', 'iPhone 16 Pro Max', 2, 659.90, 609.90, 529.90, 509.90),
+  ('iphone-16-pro', 'iPhone 16 Pro', 3, 599.90, 559.90, 489.90, 469.90),
+  ('iphone-16', 'iPhone 16', 4, 398.90, 379.90, 341.90, 332.40),
+  ('iphone-15-pro-max', 'iPhone 15 Pro Max', 5, 629.90, 589.90, 509.90, 489.90),
+  ('iphone-15-pro', 'iPhone 15 Pro', 6, 568.90, 521.90, 444.90, 429.90),
+  ('iphone-15', 'iPhone 15', 7, 436.90, 395.90, 339.90, 324.90),
+  ('iphone-14-pro-max', 'iPhone 14 Pro Max', 8, 509.90, 469.90, 409.90, 399.90),
+  ('iphone-14-pro', 'iPhone 14 Pro', 9, 469.90, 439.90, 379.90, 369.90),
+  ('iphone-14', 'iPhone 14', 10, 257.00, 247.00, 237.00, 227.00)
+on conflict (modelo_id) do nothing;
