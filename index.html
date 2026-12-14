@@ -1398,7 +1398,7 @@ function vClientes(){
 // ============ Cadastrados (lista de espera do site de iPhones) ============
 // Quem se cadastra no site público cai na tabela lista_espera. Só a dona da conta lê.
 const SITE_IPHONES = 'https://tayroz0505.github.io/iphones/';
-const cad = {lista: [], erro: '', filtro: 'todos', rodando: false};
+const cad = {lista: [], erro: '', filtro: 'todos', rodando: false, aba: 'lista', precos: {carregado: false, erro: '', linhas: []}};
 const CAD_STATUS = {novo: 'Novo', contatado: 'Já chamei', fechou: 'Fechou', desistiu: 'Desistiu'};
 const CAD_BADGE = {novo: 'b-aberto', contatado: 'b-estoque', fechou: 'b-verde', desistiu: 'b-vermelho'};
 const cadNovos = () => cad.lista.filter(x => x.status === 'novo').length;
@@ -1422,7 +1422,21 @@ function zapCadastrado(x){
   const msg = `Olá, ${String(x.nome || '').split(' ')[0]}! Aqui é da Atacado Continental. Recebemos seu cadastro na lista de espera do ${x.modelo}${x.capacidade ? ' ' + x.capacidade : ''}. Podemos conversar sobre a sua assinatura?`;
   return `https://wa.me/55${tel}?text=${encodeURIComponent(msg)}`;
 }
+function barraCadastrados(){
+  return `
+  <div class="bar">
+    <div><h1>Cadastrados</h1><div class="sub">Quem entrou na lista de espera pelo site de iPhones</div></div>
+    <div class="linha-acao">
+      <a class="btn-a" href="${SITE_IPHONES}" target="_blank" rel="noopener">Abrir o site</a>
+      <button class="btn-p" data-act="cad-atualizar" ${cad.rodando ? 'disabled' : ''}>${cad.rodando ? 'Atualizando…' : 'Atualizar'}</button>
+    </div>
+  </div>`;
+}
+function abasCadastrados(){
+  return `<div class="fin-filtros"><div class="linha-acao">${[['lista', 'Quem se cadastrou'], ['precos', 'Editar preços do site']].map(([k, l]) => `<button class="${cad.aba === k ? 'btn-p' : ''}" data-act="cad-aba" data-v="${k}">${l}</button>`).join('')}</div></div>`;
+}
 function vCadastrados(){
+  if (cad.aba === 'precos') return `${barraCadastrados()}${abasCadastrados()}${vPrecosSite()}`;
   const f = CAD_STATUS[cad.filtro] ? cad.filtro : 'todos';
   const lista = cad.lista.filter(x => f === 'todos' || x.status === f);
   const conta = k => cad.lista.filter(x => x.status === k).length;
@@ -1444,14 +1458,7 @@ function vCadastrados(){
       </div></td>
     </tr>`;
   }).join('');
-  return `
-  <div class="bar">
-    <div><h1>Cadastrados</h1><div class="sub">Quem entrou na lista de espera pelo site de iPhones</div></div>
-    <div class="linha-acao">
-      <a class="btn-a" href="${SITE_IPHONES}" target="_blank" rel="noopener">Abrir o site</a>
-      <button class="btn-p" data-act="cad-atualizar" ${cad.rodando ? 'disabled' : ''}>${cad.rodando ? 'Atualizando…' : 'Atualizar'}</button>
-    </div>
-  </div>
+  return `${barraCadastrados()}${abasCadastrados()}
   ${cad.erro ? avisoVermelho(`<b>Não consegui ler os cadastrados:</b> ${h(cad.erro)}`) : ''}
   <div class="kpis">
     ${kpi('Cadastrados', cad.lista.length, 'no total')}
@@ -1464,6 +1471,78 @@ function vCadastrados(){
     <thead><tr><th>Quando</th><th>Nome</th><th>WhatsApp</th><th>CPF</th><th>iPhone de interesse</th><th class="num">Mensalidade</th><th>Situação</th><th class="num">Ações</th></tr></thead>
     <tbody>${linhas}</tbody></table></div>`
     : `<div class="vazio">${cad.lista.length ? 'Ninguém nessa situação.' : 'Ninguém se cadastrou ainda. Coloque o link do site na sua bio: ' + h(SITE_IPHONES)}</div>`}`;
+}
+// ============ Editar preços do site de iPhones (o site lê estes valores do banco) ============
+const PRECOS_PRAZOS = [12, 24, 36, 48];
+// Sugestão: 24, 36 e 48 meses seguem a proporção que cada modelo tem hoje em relação ao de 12 meses.
+// Arredonda para o inteiro mais próximo e termina em ,90 (o padrão atual do site).
+const sugerirPreco = (p12, razao) => r2(Math.max(0.1, Math.round(p12 * razao) - 0.1));
+async function carregarPrecosSite(){
+  if (!sb) return;
+  const {data, error} = await sb.from('precos_site').select('*').order('ordem', {ascending: true});
+  if (error){ cad.precos = {carregado: true, erro: error.message, linhas: []}; return render(); }
+  cad.precos = {carregado: true, erro: '', linhas: (data || []).map(x => {
+    const v = [x.p12, x.p24, x.p36, x.p48].map(n => r2(num(n)));
+    const razoes = [1, 2, 3].map(k => v[0] > 0 ? v[k] / v[0] : 1);
+    return {modelo_id: x.modelo_id, nome: x.nome, ordem: x.ordem, valores: v, razoes, manual: [false, false, false]};
+  })};
+  render();
+}
+function vPrecosSite(){
+  const ps = cad.precos;
+  if (!ps.carregado) return '<div class="vazio">Carregando os preços do site…</div>';
+  if (ps.erro) return avisoVermelho(`<b>Não consegui ler os preços:</b> ${h(ps.erro)}`);
+  if (!ps.linhas.length) return '<div class="vazio">Nenhum iPhone com preço cadastrado.</div>';
+  return `
+  <div class="card"><div class="muted" style="font-size:13px">Digite o valor do plano de 12 meses. Os de 24, 36 e 48 meses recebem a sugestão, que você pode mudar. Depois clique em <b>Publicar no site</b>: os clientes veem os novos valores na próxima vez que abrirem o site de iPhones.</div></div>
+  <div class="tabela-wrap"><table class="tab-precos">
+    <thead><tr><th>iPhone</th>${PRECOS_PRAZOS.map(p => `<th class="num">${p} meses</th>`).join('')}</tr></thead>
+    <tbody>${ps.linhas.map((l, i) => `<tr>
+      <td><b>${h(l.nome)}</b></td>
+      ${l.valores.map((v, k) => `<td class="num"><input class="preco-in" inputmode="decimal" data-i="${i}" data-k="${k}" value="${h(dinheiroInput(v))}" placeholder="0,00" ${k === 0 ? 'oninput="precoDo12(this)"' : 'oninput="precoEditado(this)"'}></td>`).join('')}
+    </tr>`).join('')}</tbody></table></div>
+  <div class="linha-acao" style="justify-content:flex-end;margin-top:12px">
+    <button class="btn-p" data-act="precos-publicar">Publicar no site</button>
+  </div>`;
+}
+// Mudou o valor de 12 meses: recalcula as sugestões dos planos que ainda não foram digitados à mão
+function precoDo12(el){
+  const l = cad.precos.linhas[Number(el.dataset.i)];
+  const p12 = valorBR(el.value);
+  if (!l || !(p12 > 0)) return;
+  l.valores[0] = r2(p12);
+  [1, 2, 3].forEach(k => {
+    if (l.manual[k - 1]) return;
+    l.valores[k] = sugerirPreco(l.valores[0], l.razoes[k - 1]);
+    const campo = document.querySelector(`.preco-in[data-i="${el.dataset.i}"][data-k="${k}"]`);
+    if (campo) campo.value = dinheiroInput(l.valores[k]);
+  });
+}
+function precoEditado(el){
+  const l = cad.precos.linhas[Number(el.dataset.i)], k = Number(el.dataset.k);
+  if (!l) return;
+  l.manual[k - 1] = true;
+  const v = valorBR(el.value);
+  if (v > 0) l.valores[k] = r2(v);
+}
+async function publicarPrecosSite(){
+  const ps = cad.precos;
+  // Lê o que está na tela: é isso que vai para o site
+  const novos = ps.linhas.map((l, i) => ({l, v: [0, 1, 2, 3].map(k => {
+    const el = document.querySelector(`.preco-in[data-i="${i}"][data-k="${k}"]`);
+    return el ? r2(valorBR(el.value)) : NaN;
+  })}));
+  const ruim = novos.find(({v}) => v.some(x => !(x > 0)));
+  if (ruim) return toast(`Confira os valores de ${ruim.l.nome}. Todos os planos precisam de um valor maior que zero.`);
+  if (!confirm('Publicar estes preços no site de iPhones? Os clientes veem os novos valores na próxima vez que abrirem o site.')) return;
+  const botao = document.querySelector('[data-act="precos-publicar"]');
+  if (botao){ botao.disabled = true; botao.textContent = 'Publicando…'; }
+  const agora = new Date().toISOString();
+  const linhas = novos.map(({l, v}) => ({modelo_id: l.modelo_id, nome: l.nome, ordem: l.ordem, p12: v[0], p24: v[1], p36: v[2], p48: v[3], atualizado_em: agora}));
+  const {error} = await sb.from('precos_site').upsert(linhas, {onConflict: 'modelo_id'});
+  if (error){ toast('Não consegui publicar: ' + error.message); if (botao){ botao.disabled = false; botao.textContent = 'Publicar no site'; } return; }
+  toast('Preços publicados no site.');
+  await carregarPrecosSite();
 }
 async function mudarStatusCad(id, status){
   const x = cadDe(id);
@@ -3593,6 +3672,8 @@ const ACOES = {
   'ir-cliente': ds => ir('cliente', ds.id),
   'cad-atualizar': () => atualizarCadastrados(),
   'cad-filtro': ds => { cad.filtro = ds.v; render(); },
+  'cad-aba': ds => { cad.aba = ds.v; if (ds.v === 'precos'){ cad.precos.carregado = false; render(); carregarPrecosSite(); } else render(); },
+  'precos-publicar': () => publicarPrecosSite(),
   'cad-cliente': ds => cadParaCliente(ds.id),
   'cad-apagar': ds => apagarCad(ds.id),
   'novo-aparelho': () => formAparelho(),
