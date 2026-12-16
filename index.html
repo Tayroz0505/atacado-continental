@@ -455,6 +455,8 @@ tr.sel td{background:rgba(201,162,39,.12)}
 }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+<script src="contrato/gerador-contrato.js"></script>
 </head>
 <body>
 <header class="top">
@@ -1793,9 +1795,86 @@ function vContratos(){
   return `
   <div class="bar">
     <div><h1>Contratos</h1><div class="sub">Prazo, mensalidade e quanto já entrou de cada cliente</div></div>
-    <div class="linha-acao"><button class="btn-p" data-act="novo-contrato">+ Novo contrato</button></div>
+    <div class="linha-acao"><button class="btn-p" data-act="contrato-novo">Gerar contrato em PDF</button></div>
   </div>
   ${tabelaContratos(lista, 'todos')}`;
+}
+
+// ============ Gerar contrato em PDF (os dados são digitados aqui; o PDF sai no navegador, sem servidor) ============
+// O gerador fica em contrato/gerador-contrato.js (ContratoPdf). O modelo é contrato/modelo_contrato.pdf.
+function vGerarContrato(){
+  const livres = db.devices.filter(d => d.status !== 'vendido');
+  return `
+  <div class="bar">
+    <div><h1>Gerar contrato em PDF</h1><div class="sub">Preencha os dados do cliente e do aparelho. O PDF sai com o contrato e o anexo, pronto para assinar.</div></div>
+    <div class="linha-acao"><button data-act="nav" data-v="contratos">← Voltar aos contratos</button></div>
+  </div>
+  <div class="card">
+    <div class="form" id="cf">
+      ${campo('Aparelho do estoque (opcional: preenche os dados do aparelho)', 'aparelhoId', '', {full: true, options: [['', '— digitar à mão —'], ...livres.map(d => [d.id, nomeAp(d) + (d.imei ? ' · ' + d.imei : '')])], attr: 'onchange="contratoAparelhoEscolhido(this.value)"'})}
+      <div class="sec">Dados do cliente</div>
+      ${campo('Nome completo', 'nome', '', {req: true, full: true, ph: 'Nome do cliente'})}
+      ${campo('Data de nascimento', 'nascimento', '', {req: true, type: 'date'})}
+      ${campo('CPF', 'cpf', '', {req: true, ph: '000.000.000-00'})}
+      ${campo('Telefone / WhatsApp', 'telefone', '', {req: true, ph: '(00) 00000-0000'})}
+      ${campo('E-mail', 'email', '', {req: true, type: 'email'})}
+      ${campo('Rua', 'rua', '', {req: true, full: true})}
+      ${campo('Número', 'numero', '', {req: true})}
+      ${campo('Complemento', 'complemento', '', {ph: 'opcional'})}
+      ${campo('Bairro', 'bairro', '', {req: true})}
+      ${campo('Cidade', 'cidade', '', {req: true})}
+      ${campo('UF', 'uf', 'SP', {req: true, attr: 'maxlength="2"'})}
+      ${campo('CEP', 'cep', '', {req: true, ph: '00000-000'})}
+      <div class="sec">Aparelho e locação</div>
+      ${campo('Modelo do aparelho', 'modelo', '', {req: true, full: true, ph: 'ex.: iPhone 15 Pro'})}
+      ${campo('Cor', 'cor', '', {req: true})}
+      ${campo('Capacidade de armazenamento', 'capacidade', '', {req: true, ph: 'ex.: 256 GB'})}
+      ${campo('IMEI / número de série', 'imei', '', {req: true})}
+      ${campo('Saúde da bateria (%)', 'bateria', '', {req: true, im: 'numeric', ph: 'ex.: 92'})}
+      ${campo('Estado de conservação', 'conservacao', '', {req: true, ph: 'ex.: Seminovo, sem avarias'})}
+      ${campo('Acessórios na caixa', 'acessorios', '', {req: true, full: true, ph: 'ex.: Capa, película, carregador, cabo e fonte'})}
+      ${campo('Valor mensal do aluguel (R$)', 'valor_mensal', '', {req: true, im: 'decimal', ph: '0,00'})}
+      ${campo('Dia do vencimento', 'vencimento', '', {req: true, type: 'number', ph: '1 a 31', attr: 'min="1" max="31"'})}
+    </div>
+    <div class="erro" id="cf-erro"></div>
+    <div class="acoes"><button class="btn-p" data-act="contrato-gerar">Gerar PDF</button></div>
+  </div>`;
+}
+// Ao escolher um iPhone do estoque, preenche os campos do aparelho (o cliente e o resto continuam a digitar)
+function contratoAparelhoEscolhido(id){
+  const d = aparelhoDe(id);
+  if (!d) return;
+  const ajustar = (nome, valor) => { const el = document.querySelector(`#cf [name="${nome}"]`); if (el) el.value = valor ?? ''; };
+  ajustar('modelo', d.modelo);
+  ajustar('cor', d.cor);
+  ajustar('capacidade', d.capacidade);
+  ajustar('imei', d.imei || d.serie);
+  ajustar('bateria', d.bateria);
+  ajustar('conservacao', d.condicao);
+  ajustar('acessorios', d.acompanha);
+}
+// Confere os campos, monta o PDF no navegador e baixa o arquivo
+async function gerarContratoPdf(){
+  const erro = document.getElementById('cf-erro');
+  const c = {};
+  document.querySelectorAll('#cf [name]').forEach(el => { c[el.name] = el.value.trim(); });
+  const msg = ContratoPdf.validar(c);
+  erro.textContent = msg;
+  if (msg) return;
+  try {
+    toast('Gerando o PDF…');
+    const bytes = await ContratoPdf.gerarBytes(ContratoPdf.prepararDados(c));
+    const url = URL.createObjectURL(new Blob([bytes], {type: 'application/pdf'}));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `contrato_${ContratoPdf.nomeArquivo(c.nome)}_${hoje()}.pdf`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+  } catch (e){
+    erro.textContent = 'Não consegui gerar o PDF: ' + (e?.message || e);
+  }
 }
 
 // ============ Custos fixos (mensalidade do OnLocker, internet, contador…) ============
@@ -2914,7 +2993,7 @@ function vConfig(){
   </div>`;
 }
 
-const VISTAS = {inicio: vInicio, painel: vPainel, estoque: vEstoque, aparelhos: vAparelhos, aparelho: vAparelho, clientes: vClientes, cliente: vCliente, cadastrados: vCadastrados, contratos: vContratos, financeiro: vFinanceiro, custos: vCustos, onlocker: vOnlocker, config: vConfig};
+const VISTAS = {inicio: vInicio, painel: vPainel, estoque: vEstoque, aparelhos: vAparelhos, aparelho: vAparelho, clientes: vClientes, cliente: vCliente, cadastrados: vCadastrados, contratos: vContratos, 'gerar-contrato': vGerarContrato, financeiro: vFinanceiro, custos: vCustos, onlocker: vOnlocker, config: vConfig};
 
 function renderQuieto(){
   const a = document.activeElement;
@@ -2926,7 +3005,7 @@ function renderQuieto(){
 }
 function render(){
   document.getElementById('main').classList.remove('quieto');
-  const grupo = {aparelho: 'aparelhos', cliente: 'clientes'}[ui.view] || ui.view;
+  const grupo = {aparelho: 'aparelhos', cliente: 'clientes', 'gerar-contrato': 'contratos'}[ui.view] || ui.view;
   const atr = db.payments.filter(atrasada).length;
   document.getElementById('nav').innerHTML = VIEWS.map(([k, l]) =>
     `<a class="${grupo === k ? 'on' : ''}" data-act="nav" data-v="${k}">${icone(k)}<span>${l}</span>${k === 'financeiro' && atr ? `<span class="n">${atr}</span>` : ''}${k === 'cadastrados' && cadNovos() ? `<span class="n">${cadNovos()}</span>` : ''}</a>`
@@ -3722,6 +3801,8 @@ const ACOES = {
   'extra-recebido': ds => extraRecebido(ds.id),
   'extra-apagar': ds => apagarExtra(ds.id),
   'novo-contrato': ds => formContrato(ds.cliente || '', ds.aparelho || '', Number(ds.prazo) || 12),
+  'contrato-novo': () => ir('gerar-contrato'),
+  'contrato-gerar': () => gerarContratoPdf(),
   'alug-plano': ds => alugEscolherPlano(Number(ds.v)),
   'encerrar-contrato': ds => encerrarContrato(ds.id),
   pagar: ds => formPagar(ds.id),
